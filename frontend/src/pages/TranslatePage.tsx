@@ -8,7 +8,7 @@ import { useRingBuffer } from '../hooks/useRingBuffer'
 import { useSlidingWindow } from '../hooks/useSlidingWindow'
 import { useDecoder } from '../hooks/useDecoder'
 import { LABELS } from '../generated/labels'
-import type { LandmarkFrame } from '../types/landmarks'
+import type { FrameSample, FrameMask } from '../types/landmarks'
 
 // EARS[FR-A02, FR-A02.1, FR-A02.2] — Chế độ Dịch: webcam → landmark → ONNX → từ
 
@@ -20,14 +20,14 @@ function getDisplayName(code: string): string {
   return LABELS.find((l) => l.code === code)?.displayNameVi ?? code
 }
 
-/** Giả lập LandmarkFrame từ webcam (stub — khi P1-4 giao useLandmarks sẽ dùng thật) */
-function makeMockFrame(handSeen: boolean): LandmarkFrame {
+/** Giả lập FrameSample từ webcam (stub — khi P1-4 giao useLandmarks sẽ dùng thật) */
+function makeMockFrame(handSeen: boolean): FrameSample {
+  // pose xem như luôn thấy trong bản mock; hai kênh còn lại theo handSeen
+  const mask: FrameMask = handSeen ? [1, 1, 1] : [1, 0, 0]
   return {
-    timestamp: performance.now(),
-    leftHand: null,
-    rightHand: null,
-    pose: [],
-    handSeen,
+    points: new Float32Array(300),
+    mask,
+    timestampSec: performance.now() / 1000,
   }
 }
 
@@ -51,7 +51,7 @@ export default function TranslatePage() {
 
   // Sliding window → infer khi đủ 6 frame mới với tay
   const { addFrame } = useSlidingWindow({
-    onWindow: useCallback((frames: LandmarkFrame[]) => {
+    onWindow: useCallback((frames: FrameSample[]) => {
       infer(frames)
     }, [infer]),
   })
