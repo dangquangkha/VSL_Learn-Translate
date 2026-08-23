@@ -5,6 +5,7 @@ import { Button } from '../components/ui/Button'
 import { AdminIcon } from '../components/admin/AdminIcon'
 import { AdminMetricCard, SectionHeading } from '../components/admin/AdminMetricCard'
 import { ClassDistributionChart } from '../components/admin/ClassDistributionChart'
+import { ClipReviewQueue } from '../components/admin/clip-review/ClipReviewQueue'
 import { ModelRegistryPanel } from '../components/admin/ModelRegistryPanel'
 import {
   adminService,
@@ -346,6 +347,8 @@ export default function AdminPage() {
         ) : stats ? (
           <AdminStatsSections stats={stats} onRefresh={() => { void loadStats() }} loading={statsLoading} />
         ) : null}
+
+        <ClipReviewQueue />
 
         {modelsError && <ErrorNotice error={modelsError} onRetry={() => { void loadModels(modelPage) }} />}
         <ModelRegistryPanel

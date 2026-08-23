@@ -88,6 +88,42 @@ export interface ModelHistoryPage {
   size: number
 }
 
+export type ClipQualityStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'NEEDS_REVIEW'
+export type ClipReviewDecision = 'ACCEPTED' | 'REJECTED'
+
+export interface AdminClip {
+  id: number
+  signId: number
+  sign: string
+  participantCode: string
+  frameCount: number | null
+  qualityStatus: ClipQualityStatus
+  qualityMetrics: JsonValue
+  rejectionReason: string | null
+  reviewedBy: string | null
+  reviewedAt: string | null
+  videoUrl: string | null
+  videoUrlExpiresAt: string | null
+  landmarkUrl: string | null
+  landmarkUrlExpiresAt: string | null
+  createdAt: string
+}
+
+export interface AdminClipPage {
+  content: AdminClip[]
+  totalElements: number
+  totalPages: number
+  number: number
+  size: number
+}
+
+export interface AdminClipFilters {
+  signId?: number
+  participantCode?: string
+  from?: string
+  to?: string
+}
+
 export interface AdminApiError {
   code: string
   message: string
@@ -137,6 +173,13 @@ export function getAdminApiError(error: unknown, fallback: string): AdminApiErro
     }
   }
 
+  if (isRecord(error)) {
+    const code = typeof error.code === 'string' ? error.code : undefined
+    const message = typeof error.message === 'string' ? error.message : undefined
+    const correlationId = typeof error.correlationId === 'string' ? error.correlationId : undefined
+    if (code && message) return { code, message, correlationId }
+  }
+
   return { code: 'CLIENT_ERROR', message: fallback }
 }
 
@@ -150,6 +193,31 @@ export const adminService = {
     const response = await apiClient.get<ModelHistoryPage>('/api/admin/models', {
       ...requestConfig(options),
       params: { page, size },
+    })
+    return response.data
+  },
+
+  // EARS[FR-010, FR-017] — Review filters are applied by the backend before pagination.
+  async getReviewQueue(
+    filters: AdminClipFilters = {},
+    page = 0,
+    size = 6,
+    options?: RequestOptions,
+  ): Promise<AdminClipPage> {
+    const params: Record<string, string | number> = {
+      status: 'NEEDS_REVIEW',
+      page,
+      size,
+    }
+    if (filters.signId !== undefined) params.signId = filters.signId
+    const participantCode = filters.participantCode?.trim()
+    if (participantCode) params.participantCode = participantCode
+    if (filters.from) params.from = filters.from
+    if (filters.to) params.to = filters.to
+
+    const response = await apiClient.get<AdminClipPage>('/api/admin/clips', {
+      ...requestConfig(options),
+      params,
     })
     return response.data
   },
@@ -174,4 +242,31 @@ export const adminService = {
     const response = await apiClient.patch<ModelAdmin>(`/api/admin/models/${id}/activate`)
     return response.data
   },
+
+  // EARS[FR-011, FR-027] — Only explicit ADMIN accept/reject decisions cross this boundary.
+  async reviewClip(
+    id: number,
+    decision: ClipReviewDecision,
+    rejectionReason?: string,
+  ): Promise<AdminClip> {
+    if (!Number.isInteger(id) || id <= 0) {
+      throw clientReviewError('Clip ID phải là số nguyên dương.')
+    }
+    if (decision !== 'ACCEPTED' && decision !== 'REJECTED') {
+      throw clientReviewError('Quyết định phải là ACCEPTED hoặc REJECTED.')
+    }
+    const body: { decision: ClipReviewDecision; rejectionReason?: string } = { decision }
+    if (decision === 'REJECTED') {
+      const normalizedReason = rejectionReason?.trim() ?? ''
+      if (!normalizedReason) throw clientReviewError('Cần ghi lý do trước khi loại clip.')
+      if (normalizedReason.length > 512) throw clientReviewError('Lý do loại không được vượt quá 512 ký tự.')
+      body.rejectionReason = normalizedReason
+    }
+    const response = await apiClient.patch<AdminClip>(`/api/admin/clips/${id}`, body)
+    return response.data
+  },
+}
+
+function clientReviewError(message: string): AdminApiError {
+  return { code: 'INVALID_REVIEW_DECISION', message }
 }

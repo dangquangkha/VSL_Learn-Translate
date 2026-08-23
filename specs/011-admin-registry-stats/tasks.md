@@ -2,7 +2,7 @@
 
 **Feature Branch**: `011-admin-registry-stats`
 **Created**: 2026-08-19
-**Updated**: 2026-08-20 — Đồng bộ Model Registry + Stats theo spec v3 và bằng chứng test
+**Updated**: 2026-08-23 — Hoàn tất T-8.1 FE clip review queue
 **Owner**: Đức (P5)
 **Spec**: [`spec.md`](spec.md) · **Plan**: [`plan.md`](plan.md)
 
@@ -94,9 +94,9 @@
   - `GET /api/admin/clips` phân trang, filter trước pagination và cấp private GET URL 15 phút
   - `PATCH /api/admin/clips/{id}` ADMIN-only, row-lock và audited ACCEPTED/REJECTED transition
 
-### 8. FE Quality & Model Management (`P5-5`, chờ FE Shell)
+### 8. FE Quality & Model Management (`P5-5`)
 
-- [ ] **T-8.1**: FE hàng đợi duyệt clip — xem video, chấp nhận/loại, ghi lý do
+- [X] **T-8.1**: FE hàng đợi duyệt clip — xem video, chấp nhận/loại, ghi lý do
 - [X] **T-8.2**: FE quản lý phiên bản model — lịch sử, kích hoạt (đã hoàn tất qua T-6.2/P5-3)
 
 ---

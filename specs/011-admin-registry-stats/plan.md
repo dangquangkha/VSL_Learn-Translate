@@ -2,7 +2,7 @@
 
 **Feature Branch**: `011-admin-registry-stats`
 **Created**: 2026-08-19
-**Updated**: 2026-08-20 — Khớp spec v3 và implementation P5-1/P5-2 đã verify
+**Updated**: 2026-08-23 — Bổ sung kế hoạch TDD và file boundary cho P5-5 review queue
 **Owner**: Đức (P5)
 **Spec**: [`specs/011-admin-registry-stats/spec.md`](spec.md)
 
@@ -78,12 +78,29 @@ Client / FE                              Backend Spring Boot (P5)               
 - `DatasetStatsService` tính đúng công thức, trả đủ 51 labels, lọc/gán alias per-subject model metrics và fail closed bằng 503.
 - Controllers — public `GET /api/stats/public`; ADMIN-only `GET /api/admin/stats`.
 
-### Step 6: Admin Vocabulary Validation (FR-D03)
+### Step 6: FE Clip Review Queue (`P5-5`, `T-8.1`)
+- Mở rộng `frontend/src/services/adminService.ts` bằng contract typed cho `AdminClip`, page/filter và hai lời gọi:
+  - `GET /api/admin/clips` luôn gửi `status=NEEDS_REVIEW`, `page`, `size`; chỉ gửi filter `signId`, `participantCode`, `from`, `to` đã được chuẩn hóa.
+  - `PATCH /api/admin/clips/{id}` chỉ gửi `ACCEPTED` hoặc `REJECTED`; `REJECTED` phải có `rejectionReason` đã trim, tối đa 512 ký tự.
+- Tạo component cô lập trong `frontend/src/components/admin/clip-review/`:
+  - `clipReviewFilters.ts`: chuẩn hóa/validate filter trước request; từ thời điểm không được sau đến thời điểm.
+  - `ClipReviewCard.tsx`: video private không autoplay, metadata/quality signals, inline confirmation cho ACCEPTED và form reason cho REJECTED.
+  - `ClipReviewQueue.tsx`: loading/empty/error/success, retry, filter-before-pagination, refresh URL hết hạn, mutation state và phân trang.
+  - `ClipReviewQueue.css`: layout desktop/mobile, focus-visible, disabled/danger states và reduced-motion-safe behavior theo style Admin hiện hữu.
+- Chỉ chạm tối thiểu `frontend/src/pages/AdminPage.tsx`: mount `ClipReviewQueue` trước model registry; không đưa state review vào page lớn hơn 200 dòng.
+- TDD trước implementation:
+  1. Thêm Vitest + jsdom + Testing Library và script `npm.cmd test`.
+  2. Viết contract tests cho query params/body và filter validation.
+  3. Viết interaction test chứng minh REJECTED bị khóa khi reason rỗng, gửi reason hợp lệ, reload queue và hiển thị stable API error khi mutation lỗi.
+  4. Chạy test để thấy fail vì API/component chưa tồn tại, rồi mới viết code tối thiểu cho xanh.
+
+### Step 7: Admin Vocabulary Validation (FR-D03)
 - Thêm validation `dictionary_source` non-empty trong endpoint admin vocabulary (wrap P4's module hoặc tạo `AdminVocabularyController`).
 
-### Step 7: Verification & TIENDO.html
-- Chạy `mvn clean verify`, full Spring context/JDBC tests và PostgreSQL Flyway integration test.
-- Chỉ cập nhật `TIENDO.html` (P5-4 → `done`, P5-5 → `doing`) sau khi full build và PostgreSQL integration tests đều xanh.
+### Step 8: Verification & TIENDO.html
+- Chạy `npm.cmd test`, `npm.cmd run lint`, `npm.cmd run build` cho frontend; giữ `mvn clean verify` và PostgreSQL Flyway integration test làm bằng chứng backend P5-4 hiện hữu, không sửa backend trong P5-5.
+- Đối chiếu thủ công responsive 375 px, keyboard focus, empty/loading/error, presigned URL hết hạn và transition race 409 nếu môi trường browser/backend thật sẵn sàng.
+- Chỉ cập nhật `TIENDO.html` (P5-5 → `done`, P5-6 → `doing`) và `tasks.md` T-8.1 → `[X]` sau khi frontend test/lint/build cuối cùng đều xanh.
 
 ---
 
@@ -95,3 +112,5 @@ Client / FE                              Backend Spring Boot (P5)               
 | Bảng `clips` chưa tồn tại khi P5 chạy migration | Dùng `IF NOT EXISTS` / `IF EXISTS`. Phối hợp với P3 để chốt thứ tự migration. |
 | Quality outlier detection cần đủ mẫu | Bỏ qua tầng thống kê (z-score, trajectory) nếu số mẫu cùng nhãn < 10. Chỉ áp dụng tầng kỹ thuật. |
 | `GET /api/model/active` bị gọi nhiều | `@Cacheable` + `@CacheEvict` khi activate model mới. |
+| Presigned video URL hết hạn trong lúc ADMIN đang duyệt | Hiển thị expiry, không autoplay/preload toàn bộ video và cung cấp refresh để lấy page cùng filter với URL mới. |
+| Hai ADMIN cùng duyệt một clip | Backend row-lock/transition là nguồn sự thật; UI hiển thị stable `INVALID_QUALITY_TRANSITION` rồi cho phép reload queue, không tự ghi đè. |
