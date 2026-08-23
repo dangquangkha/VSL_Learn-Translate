@@ -6,7 +6,7 @@
 
 ## Summary
 
-Implement backend S3 Presigned URL generator using AWS SDK v2 `S3Presigner` configured for Cloudflare R2 object storage. Expose REST endpoint `/api/collection/clips/upload-url` to generate 15-minute HTTP `PUT` presigned upload URLs with exact `Content-Type` header signature binding, allowing client web browsers to upload video and binary landmark files directly to Cloudflare R2 without proxying through Spring Boot application memory.
+Implement backend S3 Presigned URL generator using AWS SDK v2 `S3Presigner` configured for Cloudflare R2. Expose `/api/collection/clips/upload-url` for direct browser upload with anonymous participant capability, session/sign-scoped VIDEO/LANDMARK pair IDs, at-most-15-minute TTL, and signed `Content-Type` plus `If-None-Match: *` headers.
 
 ---
 
@@ -19,7 +19,7 @@ Implement backend S3 Presigned URL generator using AWS SDK v2 `S3Presigner` conf
 - **Target Platform**: Azure for Students VM / Cloudflare R2 Storage
 - **Project Type**: Spring Boot Monolith Module (`backend/src/main/java/com/vsl/collection`)
 - **Performance Goals**: P95 signing response time < 100ms on backend. Zero video data payload transit through backend JVM memory.
-- **Constraints**: 15-minute expiration, WRITE ONLY `PUT` permissions, private R2 bucket security.
+- **Constraints**: At-most-15-minute expiration, WRITE ONLY/write-once `PUT`, private bucket, capability hash only, atomic pair consumption.
 
 ---
 

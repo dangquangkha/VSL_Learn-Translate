@@ -1,6 +1,9 @@
 package com.vsl.collection.dto;
 
+import java.util.UUID;
+
 public class ClipMetadataRequest {
+    private UUID uploadId;
     private String sessionCode;
     private String participantCode;
     private Long signId;
@@ -12,6 +15,9 @@ public class ClipMetadataRequest {
     private Double fps;
 
     public ClipMetadataRequest() {}
+
+    public UUID getUploadId() { return uploadId; }
+    public void setUploadId(UUID uploadId) { this.uploadId = uploadId; }
 
     public String getSessionCode() { return sessionCode; }
     public void setSessionCode(String sessionCode) { this.sessionCode = sessionCode; }

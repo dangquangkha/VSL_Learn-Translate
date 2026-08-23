@@ -19,11 +19,11 @@
   - Unique semver/r2_key, partial unique index một model active và CHECK active → release_eligible
   - Bảng `processing_jobs` (id, clip_id, type, status, attempts, created_at)
   - Flyway V1→V3 và constraints đã chạy thật trên PostgreSQL 16 bằng `PostgresMigrationIT`
-- [ ] **T-1.2**: Tạo `V4__clips_quality_columns.sql`
-  - `ALTER TABLE clips ADD COLUMN IF NOT EXISTS quality_status VARCHAR(32) NOT NULL DEFAULT 'PENDING'`
-  - `ALTER TABLE clips ADD COLUMN IF NOT EXISTS quality_metrics JSONB`
-  - Index trên `quality_status`
-  - *Lưu ý*: Phối hợp với P3 (An) — nếu P3 đã tạo bảng `clips` với các cột này thì bỏ qua.
+- [X] **T-1.2**: Tạo `V2026082301__quality_review_and_job_lifecycle.sql`
+  - Bổ sung quality metrics/review audit cho `clips`; chuyển `processing_jobs.id` BIGINT → UUID mà vẫn giữ dữ liệu cũ
+  - Ràng buộc lifecycle, tối đa ba attempts, một non-terminal job/clip và index recovery
+  - Capability ẩn danh 256-bit chỉ lưu SHA-256; reservation 15 phút ràng buộc một cặp VIDEO/LANDMARK với participant, session và sign
+  - Migration, FK/CHECK/unique và concurrency đã chạy thật trên PostgreSQL 16
 
 ### 2. Model Registry Backend (`P5-1`)
 
@@ -83,15 +83,16 @@
 
 ### 7. Quality Control Backend (`P5-4`)
 
-- [ ] **T-7.1**: Entity `ProcessingJob.java` tại `com.vsl.quality.entity`
-- [ ] **T-7.2**: Worker `QualityCheckWorker.java` (`@Async`)
-  - Tầng kỹ thuật: frame_count ≥ 20, landmark_presence > 80%, pose_presence > 70%
-  - Tầng thống kê: duration z-score > 3σ so với mean cùng sign_id, trajectory outlier detection
-  - Fallback: nếu mẫu cùng nhãn < 10 thì bỏ qua tầng thống kê
-- [ ] **T-7.3**: Service `QualityService.java` — cập nhật `clips.quality_status` + `quality_metrics`
-- [ ] **T-7.4**: Controller `AdminQualityController.java`
-  - `GET /api/admin/clips?status=NEEDS_REVIEW` (paginated)
-  - `PATCH /api/admin/clips/{id}` (ADMIN duyệt/từ chối)
+- [X] **T-7.1**: Entity `ProcessingJob.java` + durable UUID lifecycle tại `com.vsl.quality.entity`
+- [X] **T-7.2**: Worker `QualityCheckWorker.java` (`@Async`)
+  - Integrity: landmark object tồn tại, bounded-parse được `.vslm`, frame count khớp clip, sign tồn tại, timestamp đơn điệu và có wrist trajectory dùng được
+  - Thống kê: duration/trajectory absolute z-score > 3 khi có ít nhất 10 clip ACCEPTED cùng sign
+  - Dưới 10 reference thì ghi `SKIPPED_INSUFFICIENT_SAMPLE`; không lặp lại FPS, ánh sáng, bố cục hoặc pose/hand coverage của Recorder
+  - Job tạo cùng transaction với clip, dispatch sau commit, retry tối đa ba lần và recovery PENDING/stale RUNNING
+- [X] **T-7.3**: `QualityService.java` — quyết định tự động chỉ `ACCEPTED`/`NEEDS_REVIEW`, lưu metrics/audit và Micrometer metrics
+- [X] **T-7.4**: `AdminQualityController.java`
+  - `GET /api/admin/clips` phân trang, filter trước pagination và cấp private GET URL 15 phút
+  - `PATCH /api/admin/clips/{id}` ADMIN-only, row-lock và audited ACCEPTED/REJECTED transition
 
 ### 8. FE Quality & Model Management (`P5-5`, chờ FE Shell)
 

@@ -20,6 +20,8 @@ export R2_BUCKET_NAME="vsl-data"
 
 ```bash
 curl -X POST http://localhost:8080/api/collection/clips/upload-url \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "X-Participant-Capability: <ONE_TIME_CAPABILITY_FROM_PARTICIPANT_REGISTRATION>" \
   -H "Content-Type: application/json" \
   -d '{
     "sessionId": 12,
@@ -30,6 +32,8 @@ curl -X POST http://localhost:8080/api/collection/clips/upload-url \
   }'
 ```
 
+Lấy `uploadId` từ response VIDEO và gửi lại cùng participant/session/sign khi xin URL LANDMARK. Không ghi capability vào log hoặc source control.
+
 ---
 
 ## 3. Direct Browser HTTP PUT Upload Validation
@@ -39,9 +43,13 @@ Using the returned `uploadUrl` from step 2, upload sample video file directly to
 ```bash
 curl -X PUT "<RETURNED_UPLOAD_URL>" \
   -H "Content-Type: video/webm" \
+  -H "If-None-Match: *" \
   --data-binary "@sample_clip.webm"
 ```
 
 **Pass Criteria**:
 - HTTP response status code `200 OK`.
 - 0 bytes transferred through backend JVM.
+- PUT lần hai vào cùng key trả precondition failure; đây là write-once behavior.
+
+Bucket CORS phải cho phép `PUT`, `Content-Type` và `If-None-Match`. Các unit/integration test cục bộ không thay thế live R2 CORS/E2E.

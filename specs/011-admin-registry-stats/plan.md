@@ -10,7 +10,7 @@
 
 ## 1. Overview
 
-P5 triển khai theo từng cổng: P5-1 `modelregistry` và P5-2 `stats` là phạm vi đã hoàn tất; `quality`, admin vocabulary và frontend vẫn là các giai đoạn sau trong `tasks.md`. Backend tuân thủ lược đồ SRS §7.3, API verb SRS §7.2 và contract chi tiết của spec v3.
+P5 triển khai theo từng cổng: P5-1 `modelregistry`, P5-2 `stats`, P5-3 admin dashboard và P5-4 `quality` đã hoàn tất; review-queue/transparency frontend và admin vocabulary vẫn là các giai đoạn sau trong `tasks.md`. Backend tuân thủ lược đồ SRS §7.3, API verb SRS §7.2 và contract chi tiết của spec v3.
 
 ### Architecture Diagram
 ```
@@ -53,7 +53,7 @@ Client / FE                              Backend Spring Boot (P5)               
 
 ### Step 1: Database Migrations
 - `V3__model_versions_and_processing_jobs.sql`: Tạo đủ 11 trường `model_versions`, JSONB validation metadata, unique semver/object key, ràng buộc một active model và `processing_jobs` foundation.
-- `V4__clips_quality_columns.sql`: `ALTER TABLE clips ADD COLUMN IF NOT EXISTS quality_status ...` + `quality_metrics JSONB` (chỉ chạy nếu P3 chưa tạo).
+- `V2026082301__quality_review_and_job_lifecycle.sql`: bổ sung quality/review audit, UUID job lifecycle, recovery constraints và capability-scoped VIDEO/LANDMARK upload pairs; timestamp version tránh chiếm V4 khi hai migration V3 đã commit đang chờ nhóm điều phối.
 
 ### Step 2: Update SecurityConfig
 - Sửa `SecurityConfig.java`: thêm `.requestMatchers("/api/model/active", "/api/stats/public").permitAll()`.
@@ -66,10 +66,11 @@ Client / FE                              Backend Spring Boot (P5)               
 - Controllers — public `GET /api/model/active`; ADMIN upload/history/activate.
 
 ### Step 4: Quality Module (`com.vsl.quality`)
-- Entity `ProcessingJob.java` — map bảng `processing_jobs`.
-- Worker `QualityCheckWorker.java` — `@Async`, logic: frame count ≥ 20, landmark > 80%, pose > 70%, duration z-score, trajectory outlier.
-- Service `QualityService.java` — cập nhật `clips.quality_status` + `clips.quality_metrics`.
-- Controller `AdminQualityController.java` — `GET /api/admin/clips?status=NEEDS_REVIEW`, `PATCH /api/admin/clips/{id}`.
+- Entity `ProcessingJob.java` — durable UUID lifecycle, expected-attempt guard, tối đa ba attempts và row locking.
+- Worker `QualityCheckWorker.java` — `@Async`; bounded-parse `.vslm`, kiểm tra object/frame/sign/timestamp/trajectory theo FR-008, rồi duration/trajectory z-score khi có ≥ 10 reference; không lặp Recorder FPS/lighting/pose-hand coverage.
+- Coordinator/dispatcher/recovery — tạo job cùng transaction với clip, dispatch sau commit, quét PENDING và stale RUNNING bằng `FOR UPDATE SKIP LOCKED`.
+- Services/controllers — persist metrics + audit; ADMIN queue có filter/pagination/private URLs và atomic ACCEPTED/REJECTED review.
+- Direct-upload boundary — capability ẩn danh chỉ lưu hash, pair ID chung cho VIDEO/LANDMARK và presigned PUT ký `If-None-Match: *` để key write-once.
 
 ### Step 5: Stats Module (`com.vsl.stats`)
 - DTOs `PublicStatsDTO.java`, `AdminStatsDTO.java` đúng public/admin contract.
@@ -82,7 +83,7 @@ Client / FE                              Backend Spring Boot (P5)               
 
 ### Step 7: Verification & TIENDO.html
 - Chạy `mvn clean verify`, full Spring context/JDBC tests và PostgreSQL Flyway integration test.
-- Chỉ cập nhật `TIENDO.html` (P5-1, P5-2 → `done`) sau khi build/package và tests đều xanh.
+- Chỉ cập nhật `TIENDO.html` (P5-4 → `done`, P5-5 → `doing`) sau khi full build và PostgreSQL integration tests đều xanh.
 
 ---
 

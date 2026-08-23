@@ -1,6 +1,9 @@
 package com.vsl.collection.dto;
 
+import java.util.UUID;
+
 public class UploadUrlRequest {
+    private UUID uploadId;
     private Long sessionId;
     private String participantCode;
     private Long signId;
@@ -15,6 +18,9 @@ public class UploadUrlRequest {
         this.fileType = fileType;
         this.target = target;
     }
+
+    public UUID getUploadId() { return uploadId; }
+    public void setUploadId(UUID uploadId) { this.uploadId = uploadId; }
 
     public Long getSessionId() { return sessionId; }
     public void setSessionId(Long sessionId) { this.sessionId = sessionId; }

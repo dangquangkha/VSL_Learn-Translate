@@ -55,6 +55,7 @@
 
 - [X] T011 Implement S3 Exception handling in `GlobalExceptionHandler.java` ensuring `$R2_ACCESS_KEY` and `$R2_SECRET_KEY` are never logged or returned (FR-009, NFR-002)
 - [X] T012 Execute manual curl & direct browser HTTP `PUT` upload scenario in `specs/005-r2-upload/quickstart.md`
+- [X] T013 [P5-4 hardening] Bind anonymous participant capability + session/sign + shared VIDEO/LANDMARK pair; consume atomically and sign `If-None-Match: *`; verify SDK signed headers, rollback, expiry and PostgreSQL concurrency
 
 ---
 

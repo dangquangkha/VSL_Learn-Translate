@@ -2,8 +2,8 @@
 
 **Feature Branch**: 011-admin-registry-stats
 **Created**: 2026-08-19
-**Last Updated**: 2026-08-20
-**Status**: In Progress — P5-1/P5-2 implemented and verified; Quality/FE remain
+**Last Updated**: 2026-08-23
+**Status**: In Progress — P5-1 through P5-4 implemented and verified; P5-5/P5-6 remain
 **Input**: SRS FR-D01 đến FR-D04, DR-E04 đến DR-E06, NFR-P05, NFR-S02, NFR-S04, NFR-S06; Spec 010 P1 Foundation.
 
 ---

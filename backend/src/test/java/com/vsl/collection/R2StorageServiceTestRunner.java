@@ -6,6 +6,8 @@ import com.vsl.collection.service.R2KeyFormatter;
 import com.vsl.collection.service.R2StorageService;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
+import java.time.Clock;
+
 public class R2StorageServiceTestRunner {
 
     public static void main(String[] args) {
@@ -20,9 +22,12 @@ public class R2StorageServiceTestRunner {
         // Test 2: Service input validation
         try {
             S3Presigner presigner = S3Presigner.create();
-            R2StorageService service = new R2StorageService(presigner);
+            R2StorageService service = new R2StorageService(
+                    presigner,
+                    org.mockito.Mockito.mock(com.vsl.collection.service.ClipUploadReservationService.class),
+                    Clock.systemUTC());
             UploadUrlRequest badRequest = new UploadUrlRequest(1L, "", 1L, "video/webm", "VIDEO");
-            service.generatePresignedUploadUrl(badRequest);
+            service.generatePresignedUploadUrl(badRequest, "test-participant-capability");
             throw new RuntimeException("Test Failed: Blank participant code was accepted.");
         } catch (IllegalArgumentException ex) {
             assert "INVALID_PARTICIPANT_CODE".equals(ex.getMessage());

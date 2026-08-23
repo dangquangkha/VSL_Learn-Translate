@@ -1,7 +1,13 @@
 package com.vsl.collection.entity;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.Objects;
 
 // EARS[FR-C04]: Clip entity — metadata for each recorded clip (video/landmark pair)
 @Entity
@@ -47,8 +53,18 @@ public class Clip {
     @Column(name = "quality_score")
     private Double qualityScore;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "quality_metrics", columnDefinition = "jsonb")
+    private JsonNode qualityMetrics;
+
     @Column(name = "rejection_reason", length = 512)
     private String rejectionReason;
+
+    @Column(name = "reviewed_by", length = 255)
+    private String reviewedBy;
+
+    @Column(name = "reviewed_at")
+    private Instant reviewedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
@@ -83,7 +99,48 @@ public class Clip {
     public void setQualityStatus(QualityStatus qualityStatus) { this.qualityStatus = qualityStatus; }
     public Double getQualityScore() { return qualityScore; }
     public void setQualityScore(Double qualityScore) { this.qualityScore = qualityScore; }
+    public JsonNode getQualityMetrics() { return qualityMetrics; }
     public String getRejectionReason() { return rejectionReason; }
     public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
+    public String getReviewedBy() { return reviewedBy; }
+    public Instant getReviewedAt() { return reviewedAt; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
+
+    // EARS[FR-008]: Automated checks may only accept a clip or send it to review.
+    public void applyAutomatedQuality(QualityStatus decision, JsonNode metrics) {
+        if (decision != QualityStatus.ACCEPTED && decision != QualityStatus.NEEDS_REVIEW) {
+            throw new IllegalArgumentException("Automated quality decision must be ACCEPTED or NEEDS_REVIEW");
+        }
+        qualityStatus = decision;
+        qualityMetrics = Objects.requireNonNull(metrics).deepCopy();
+        rejectionReason = null;
+        reviewedBy = null;
+        reviewedAt = null;
+    }
+
+    // EARS[FR-011, FR-027]: ADMIN review is an audited transition from NEEDS_REVIEW only.
+    public void applyAdminReview(
+            QualityStatus decision,
+            String reason,
+            String reviewer,
+            Instant reviewedAt,
+            JsonNode metrics) {
+        if (qualityStatus != QualityStatus.NEEDS_REVIEW) {
+            throw new IllegalStateException("Clip is not awaiting review");
+        }
+        if (decision != QualityStatus.ACCEPTED && decision != QualityStatus.REJECTED) {
+            throw new IllegalArgumentException("ADMIN decision must be ACCEPTED or REJECTED");
+        }
+        if (decision == QualityStatus.REJECTED && (reason == null || reason.isBlank())) {
+            throw new IllegalArgumentException("Rejected clips require a reason");
+        }
+        if (reviewer == null || reviewer.isBlank()) {
+            throw new IllegalArgumentException("Reviewer identity is required");
+        }
+        qualityStatus = decision;
+        rejectionReason = decision == QualityStatus.REJECTED ? reason.trim() : null;
+        reviewedBy = reviewer;
+        this.reviewedAt = Objects.requireNonNull(reviewedAt);
+        qualityMetrics = Objects.requireNonNull(metrics).deepCopy();
+    }
 }
