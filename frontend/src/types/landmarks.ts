@@ -14,6 +14,16 @@
 export type { FrameSample, FrameMask } from '@shared/landmarks'
 import type { FrameSample } from '@shared/landmarks'
 
+/**
+ * Số khung model nhận vào một lần suy luận. Khai ở ĐÂY và chỉ ở đây; mọi nơi
+ * cần con số này phải import, không viết lại 60.
+ *
+ * Trước spec 008, hằng số này bị chép rời ở ba chỗ với hai giá trị khác nhau
+ * (32 trong worker và sliding window, 60 trong bình luận) — đó chính là cách
+ * frontend trôi khỏi hợp đồng ONNX mà không ai phát hiện.
+ */
+export const NUM_FRAMES_IN = 60
+
 /** Message protocol Worker ↔ Main thread */
 export type WorkerInMessage =
   | { type: 'INIT'; modelUrl: string }

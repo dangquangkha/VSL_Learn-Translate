@@ -1,12 +1,13 @@
 import { useRef, useCallback } from 'react'
-import type { FrameSample } from '../types/landmarks'
+import { NUM_FRAMES_IN, type FrameSample } from '../types/landmarks'
 
 // EARS[FR-A02] — Sliding window: mỗi 6 frame mới, cắt 60 frame gần nhất gửi infer
 // WINDOW_SIZE khớp NUM_FRAMES_IN của hợp đồng ONNX (FR-008-P07) — chốt ở
 // frontend/tests/onnxContract.test.ts (AC-18).
 
 const STEP_SIZE = 6        // cứ mỗi 6 frame thì slide
-export const WINDOW_SIZE = 60  // cắt 60 frame gần nhất — khớp NUM_FRAMES_IN
+/** Suy ra từ hợp đồng ONNX, không viết lại số — xem types/landmarks.ts. */
+export const WINDOW_SIZE = NUM_FRAMES_IN
 
 interface UseSlidingWindowOptions {
   /** Callback được gọi mỗi khi đủ STEP_SIZE frame mới, nhận WINDOW_SIZE frames để infer */
