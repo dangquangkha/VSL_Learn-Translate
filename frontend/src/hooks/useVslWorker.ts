@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
-import type { WorkerOutMessage, LandmarkFrame } from '../types/landmarks'
+import type { WorkerOutMessage, FrameSample } from '../types/landmarks'
 
 // EARS[FR-A02] — Hook quản lý Web Worker VSL, expose infer() và status
 
@@ -10,8 +10,10 @@ interface UseVslWorkerReturn {
   error: string | null
   topLabel: string
   confidence: number
-  /** Gửi 32 frames vào worker để infer */
-  infer: (frames: LandmarkFrame[]) => void
+  /** Vector 51 xác suất (đã softmax) của lần infer gần nhất, null nếu chưa có */
+  probs: Float32Array | null
+  /** Gửi WINDOW_SIZE (60) frames vào worker để infer */
+  infer: (frames: FrameSample[]) => void
   /** Nạp (hoặc reload) model — truyền URL của file ONNX */
   loadModel: (modelUrl: string) => void
 }
@@ -22,6 +24,7 @@ export function useVslWorker(): UseVslWorkerReturn {
   const [error, setError]           = useState<string | null>(null)
   const [topLabel, setTopLabel]     = useState<string>('idle')
   const [confidence, setConfidence] = useState<number>(0)
+  const [probs, setProbs]           = useState<Float32Array | null>(null)
 
   useEffect(() => {
     // Vite: ?worker suffix bundles the file as a Web Worker module
@@ -40,6 +43,7 @@ export function useVslWorker(): UseVslWorkerReturn {
       } else if (msg.type === 'RESULT') {
         setTopLabel(msg.topLabel)
         setConfidence(msg.confidence)
+        setProbs(msg.probs)
       } else if (msg.type === 'ERROR') {
         setStatus('error')
         setError(msg.message)
@@ -65,10 +69,10 @@ export function useVslWorker(): UseVslWorkerReturn {
     workerRef.current.postMessage({ type: 'INIT', modelUrl })
   }, [])
 
-  const infer = useCallback((frames: LandmarkFrame[]) => {
+  const infer = useCallback((frames: FrameSample[]) => {
     if (!workerRef.current || status !== 'ready') return
     workerRef.current.postMessage({ type: 'INFER', frames })
   }, [status])
 
-  return { status, error, topLabel, confidence, infer, loadModel }
+  return { status, error, topLabel, confidence, probs, infer, loadModel }
 }

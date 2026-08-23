@@ -3,3 +3,8 @@ dist/
 .env.local
 .env.*.local
 *.onnx
+# Ngoai le: ban sao ONNX ma frontend phuc vu tinh — phai commit, neu khong
+# duong suy luan client chet ngay khi clone moi. .gitignore o thu muc con
+# nay che mat ngoai le da khai o .gitignore goc (file .gitignore gan hon
+# thang the), nen phai khai lai o day.
+!public/models/vsl_model.onnx

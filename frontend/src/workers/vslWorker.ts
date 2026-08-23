@@ -1,63 +1,75 @@
 // VSL Web Worker — chạy ONNX inference trong thread riêng
 // EARS[FR-A02] — Không có inference nào trên server. 100% client-side.
 // Dùng onnxruntime-web với WebAssembly backend.
+//
+// Hợp đồng ONNX THẬT là 3 tensor input + 1 tensor output (FR-008-P07).
+// Nguồn sự thật: ai_pipeline/models/vsl_classifier_v2.py
+// (NUM_FRAMES_IN=60, NUM_POINTS_RAW=75, VALUES_PER_POINT=4, NUM_MASK_CH=3)
+// và ai_pipeline/export/export_onnx.py (input_names/output_names).
 
 /// <reference lib="webworker" />
 
 import * as ort from 'onnxruntime-web'
 import { LABELS, LABEL_HASH_SHA256 } from '../generated/labels'
-import type { WorkerInMessage, WorkerOutMessage, LandmarkFrame } from '../types/landmarks'
+import type { WorkerInMessage, WorkerOutMessage, FrameSample } from '../types/landmarks'
 
 // Cấu hình ONNX Runtime WASM path
 ort.env.wasm.wasmPaths = '/onnx/'
 
 let session: ort.InferenceSession | null = null
 
+const NUM_FRAMES_IN = 60
+const NUM_POINTS_RAW = 75
+const VALUES_PER_POINT = 4
+const NUM_MASK_CH = 3
+
 /**
- * Flatten LandmarkFrame[] → Float32Array với shape [1, 32, 55, 3]
- * 55 = 21 (left hand) + 21 (right hand) + 13 (pose)
- * Nếu thiếu tay → fill zeros
+ * Đệm/cắt frames về đúng NUM_FRAMES_IN khung.
+ * Cắt: giữ NUM_FRAMES_IN khung gần nhất.
+ * Đệm: lặp lại khung đầu tiên về phía trước khi thiếu.
  */
-function flattenFrames(frames: LandmarkFrame[]): Float32Array {
-  const N           = 32
-  const HAND_JOINTS = 21
-  const POSE_JOINTS = 13
-  const TOTAL_JOINTS = HAND_JOINTS * 2 + POSE_JOINTS // 55
-  const DIMS        = 3
-
-  const tensor = new Float32Array(N * TOTAL_JOINTS * DIMS)
-  const src    = frames.slice(-N)
-
-  for (let f = 0; f < src.length; f++) {
-    const frame      = src[f]
-    const frameOffset = f * TOTAL_JOINTS * DIMS
-
-    for (let j = 0; j < HAND_JOINTS; j++) {
-      const offset = frameOffset + j * DIMS
-      const lm     = frame.leftHand?.[j]
-      tensor[offset]     = lm?.[0] ?? 0
-      tensor[offset + 1] = lm?.[1] ?? 0
-      tensor[offset + 2] = lm?.[2] ?? 0
-    }
-
-    for (let j = 0; j < HAND_JOINTS; j++) {
-      const offset = frameOffset + (HAND_JOINTS + j) * DIMS
-      const lm     = frame.rightHand?.[j]
-      tensor[offset]     = lm?.[0] ?? 0
-      tensor[offset + 1] = lm?.[1] ?? 0
-      tensor[offset + 2] = lm?.[2] ?? 0
-    }
-
-    for (let j = 0; j < POSE_JOINTS; j++) {
-      const offset = frameOffset + (HAND_JOINTS * 2 + j) * DIMS
-      const lm     = frame.pose?.[j]
-      tensor[offset]     = lm?.[0] ?? 0
-      tensor[offset + 1] = lm?.[1] ?? 0
-      tensor[offset + 2] = lm?.[2] ?? 0
-    }
+function padOrTrimFrames(frames: FrameSample[]): FrameSample[] {
+  if (frames.length >= NUM_FRAMES_IN) {
+    return frames.slice(-NUM_FRAMES_IN)
   }
+  if (frames.length === 0) {
+    const zero: FrameSample = { points: new Float32Array(NUM_POINTS_RAW * VALUES_PER_POINT), mask: [0, 0, 0], timestampSec: 0 }
+    return new Array(NUM_FRAMES_IN).fill(zero)
+  }
+  const padCount = NUM_FRAMES_IN - frames.length
+  const padding = new Array<FrameSample>(padCount).fill(frames[0])
+  return [...padding, ...frames]
+}
 
-  return tensor
+/** Dựng tensor `landmarks` [1, 60, 75, 4] từ frames[i].points (mỗi points dài 300). */
+function buildLandmarksTensor(frames: FrameSample[]): ort.Tensor {
+  const data = new Float32Array(NUM_FRAMES_IN * NUM_POINTS_RAW * VALUES_PER_POINT)
+  const frameLen = NUM_POINTS_RAW * VALUES_PER_POINT
+  for (let f = 0; f < NUM_FRAMES_IN; f++) {
+    data.set(frames[f].points, f * frameLen)
+  }
+  return new ort.Tensor('float32', data, [1, NUM_FRAMES_IN, NUM_POINTS_RAW, VALUES_PER_POINT])
+}
+
+/** Dựng tensor `mask` [1, 60, 3] từ frames[i].mask. */
+function buildMaskTensor(frames: FrameSample[]): ort.Tensor {
+  const data = new Float32Array(NUM_FRAMES_IN * NUM_MASK_CH)
+  for (let f = 0; f < NUM_FRAMES_IN; f++) {
+    const mask = frames[f].mask
+    data[f * NUM_MASK_CH] = mask[0]
+    data[f * NUM_MASK_CH + 1] = mask[1]
+    data[f * NUM_MASK_CH + 2] = mask[2]
+  }
+  return new ort.Tensor('float32', data, [1, NUM_FRAMES_IN, NUM_MASK_CH])
+}
+
+/** Dựng tensor `timestamps` [1, 60] từ frames[i].timestampSec. */
+function buildTimestampsTensor(frames: FrameSample[]): ort.Tensor {
+  const data = new Float32Array(NUM_FRAMES_IN)
+  for (let f = 0; f < NUM_FRAMES_IN; f++) {
+    data[f] = frames[f].timestampSec
+  }
+  return new ort.Tensor('float32', data, [1, NUM_FRAMES_IN])
 }
 
 self.addEventListener('message', (event: MessageEvent<WorkerInMessage>) => {
@@ -98,32 +110,36 @@ async function handleMessage(event: MessageEvent<WorkerInMessage>): Promise<void
     }
 
     try {
-      const flatData    = flattenFrames(msg.frames)
-      const inputTensor = new ort.Tensor('float32', flatData, [1, 32, 55, 3])
-      const feeds: Record<string, ort.Tensor> = { input: inputTensor }
+      const frames = padOrTrimFrames(msg.frames)
+
+      const landmarks = buildLandmarksTensor(frames)
+      const mask = buildMaskTensor(frames)
+      const timestamps = buildTimestampsTensor(frames)
+
+      const feeds: Record<string, ort.Tensor> = { landmarks, mask, timestamps }
       const results = await session.run(feeds)
 
-      const logitsTensor = results['output'] ?? results[Object.keys(results)[0]]
-      const logits       = logitsTensor.data as Float32Array
+      const logitsTensor = results['logits'] ?? results[Object.keys(results)[0]]
+      const logits = logitsTensor.data as Float32Array
 
       // Softmax
       const maxLogit = Math.max(...Array.from(logits))
-      const exps     = Array.from(logits).map((l) => Math.exp(l - maxLogit))
-      const sumExps  = exps.reduce((a, b) => a + b, 0)
-      const probs    = exps.map((e) => e / sumExps)
+      const exps = Array.from(logits).map((l) => Math.exp(l - maxLogit))
+      const sumExps = exps.reduce((a, b) => a + b, 0)
+      const probsArr = exps.map((e) => e / sumExps)
 
-      let topIdx  = 0
-      let topProb = probs[0]
-      for (let i = 1; i < probs.length; i++) {
-        if (probs[i] > topProb) { topProb = probs[i]; topIdx = i }
+      let topIdx = 0
+      let topProb = probsArr[0]
+      for (let i = 1; i < probsArr.length; i++) {
+        if (probsArr[i] > topProb) { topProb = probsArr[i]; topIdx = i }
       }
 
-      const topLabel   = LABELS[topIdx]?.code ?? 'unknown'
-      const logitsF32  = new Float32Array(probs)
+      const topLabel = LABELS[topIdx]?.code ?? 'unknown'
+      const probs = new Float32Array(probsArr)
 
-      const out: WorkerOutMessage = { type: 'RESULT', logits: logitsF32, topLabel, confidence: topProb }
+      const out: WorkerOutMessage = { type: 'RESULT', probs, topLabel, confidence: topProb }
       // Transfer ArrayBuffer để tránh copy
-      self.postMessage(out, { transfer: [logitsF32.buffer] })
+      self.postMessage(out, { transfer: [probs.buffer] })
     } catch (err) {
       const out: WorkerOutMessage = { type: 'ERROR', message: `Inference error: ${String(err)}` }
       self.postMessage(out)

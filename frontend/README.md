@@ -29,7 +29,7 @@ src/
 ├── App.tsx                    # Router + AuthProvider
 ├── main.tsx                   # Entry point
 ├── types/
-│   └── landmarks.ts           # LandmarkFrame types, Worker message protocol
+│   └── landmarks.ts           # FrameSample (re-export @shared/landmarks), Worker message protocol
 ├── generated/
 │   └── labels.ts              # ← AUTO-GENERATED, không sửa tay
 ├── services/
@@ -80,7 +80,7 @@ src/
 ### P3 (An) — Recorder
 - Thay nội dung `RecorderPage.tsx` với UI recorder của bạn
 - Dùng `apiClient` từ `services/apiClient.ts` để gọi BE collection
-- Dùng `LandmarkFrame` từ `types/landmarks.ts` khi P1-4 giao `useLandmarks`
+- Dùng `FrameSample` từ `types/landmarks.ts` (`@shared/landmarks`) khi P1-4 giao `useLandmarks`
 
 ### P4 (Hùng) — Học
 - Thay nội dung `LearnPage.tsx` với UI từ vựng + luyện tập

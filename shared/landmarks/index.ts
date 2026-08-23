@@ -7,5 +7,6 @@ export * from "./mediapipe";
 export * from "./capture";
 export * from "./frameAssembler";
 export * from "./vslmWriter";
+export * from "./vslmReader";
 export * from "./skeletonPlayer";
 export * from "./resolution";

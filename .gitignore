@@ -16,6 +16,9 @@ build/
 # Ngoai le: model gia P1-2 phai duoc commit de P2/P4 dung ngay, khong can
 # cai Python/torch de tu sinh. Xem models/DUMMY.md.
 !models/vsl_classifier_dummy_v2.onnx
+# Ngoai le: ban sao duoc frontend phuc vu tinh tai /models/vsl_model.onnx.
+# Phai commit, neu khong duong suy luan client chet ngay khi clone moi.
+!frontend/public/models/vsl_model.onnx
 
 # Node / JS
 node_modules/

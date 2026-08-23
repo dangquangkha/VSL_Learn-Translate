@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Nhóm** | P1 Tài · P2 Khải · P3 An · P4 Hùng · P5 Đức |
+| **Nhóm** | P1 Tài · P2 Khải · P3 An · P4 Tài · P5 Đức |
 | **Mục tiêu** | Demo chạy được đầu-cuối: webcam → landmark → model → từ hiển thị trên màn hình |
 | **Phạm vi** | Bản rút gọn của SRS đầy đủ — xem §2 |
 | **Tài liệu gốc** | `SRS.md`, `DESIGN.md` |
@@ -68,7 +68,7 @@ Toàn bộ chuỗi này nằm ở **P1 + hai buổi quay của cả nhóm**.
 
 ## 4. Bảng tổng — 5 người theo giai đoạn
 
-| Giai đoạn | P1 Tài (AI) | P2 Khải (Shell + Dịch) | P3 An (Recorder) | P4 Hùng (Học) | P5 Đức (Admin) |
+| Giai đoạn | P1 Tài (AI) | P2 Khải (Shell + Dịch) | P3 An (Recorder) | P4 Tài (Học) | P5 Đức (Admin) |
 |---|---|---|---|---|---|
 | ① Khởi động | `recorder-lite` + ONNX giả | **FE shell** | BE `collection` | BE `vocabulary` | BE `modelregistry` + `stats` |
 | ⬛ MỐC 1 | — | — | **CẢ NHÓM QUAY ĐỢT 1** | — | — |
@@ -142,7 +142,7 @@ Toàn bộ chuỗi này nằm ở **P1 + hai buổi quay của cả nhóm**.
 - [ ] **Điều phối đợt quay 2** — ưu tiên ký hiệu P1 báo yếu
 - [ ] Layout Android (FR-C07) — chỉ làm nếu còn thời gian
 
-### P4 (Hùng) — Chế độ Học
+### P4 (Tài) — Chế độ Học
 
 - [ ] BE `vocabulary`: CRUD ký hiệu, seed 10 ký hiệu demo từ `shared/labels.json` (nhãn có `dictionary_source: QIPEDC`)
 - [ ] BE `learning`: bảng `practice_attempts`, `user_sign_progress`, logic Leitner
