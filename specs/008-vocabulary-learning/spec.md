@@ -59,7 +59,9 @@ Không có chế độ Học thì sản phẩm chỉ còn một nửa: người 
 Sáu hạng mục dưới đây **chưa tồn tại** trong repo và mọi phần còn lại của spec phụ thuộc vào chúng. Chúng được nêu thành FR vì đây là công việc thật, không phải giả định.
 
 - **FR-008-P01** — Hệ thống PHẢI có duy nhất một migration cho mỗi số version. Hiện có hai file cùng version 3 (`V3__init_collection_schema.sql` từ PR #6 và `V3__model_versions_and_processing_jobs.sql` từ PR #13); Flyway từ chối khởi động khi gặp trùng. File thứ hai PHẢI được đổi thành `V4__model_versions_and_processing_jobs.sql`.
-- **FR-008-P02** — Hệ thống PHẢI có một test chạy Flyway thật (H2, `MODE=PostgreSQL`) áp dụng toàn bộ migration theo thứ tự, để trùng số version bị bắt ngay. `ApplicationContextTest` hiện đặt `spring.flyway.enabled=false` nên không bắt được.
+- **FR-008-P02** — Hệ thống PHẢI có một test để Flyway **phân giải** toàn bộ migration, đủ bắt trùng số version và version đánh lùi. `ApplicationContextTest` hiện đặt `spring.flyway.enabled=false` nên không bắt được.
+
+  > **Không thi hành được toàn bộ migration trong test.** `V2__seed_admin_user.sql` dùng `ON CONFLICT ... DO NOTHING` — cú pháp riêng của Postgres mà H2 kể cả ở `MODE=PostgreSQL` cũng từ chối (SQL state 42000). Đã thử và xác nhận bằng lần chạy thật. Vì vậy test dừng ở mức `flyway.info()`: đủ kích hoạt `checkForIncompatibilities()` nhưng không chạy SQL. Muốn phủ cả đường thi hành thì cần Postgres thật qua Testcontainers — nằm ngoài phạm vi spec này, ghi lại thành Q-008-3.
 - **FR-008-P03** — `frontend` PHẢI resolve được alias `@shared` trỏ tới `shared/` trong cả `vite.config.ts`, `tsconfig.json` (kèm mở rộng `include`) và `vitest.config.ts`. Hiện chỉ `tools/recorder-lite` có alias này.
 - **FR-008-P04** — `frontend` PHẢI khai báo phụ thuộc `@mediapipe/tasks-vision` cùng phiên bản với `tools/recorder-lite` (`1.0.1`). `shared/landmarks/mediapipe.ts` cố ý không import runtime, app dùng phải tự cung cấp.
 - **FR-008-P05** — `shared/landmarks/` PHẢI có hàm đọc file `.vslm` trả về `FrameSample[]`. Hiện chỉ có `vslmWriter.ts` (đường ghi). Định dạng nhị phân: `[uint32 LE headerLen][header JSON UTF-8][Float32 LE landmarks][Float32 LE timestamps][uint8 mask x3]`.
@@ -277,7 +279,7 @@ Quy tắc chọn clip đại diện: trong các clip của ký hiệu đó, ch�
 
 ### 6.2 Cổng phi chức năng
 
-- **AC-13** — Toàn bộ migration áp dụng sạch trên H2 `MODE=PostgreSQL` theo thứ tự, không trùng version.
+- **AC-13** — Flyway phân giải được toàn bộ migration: không có hai file trùng số version, và thứ tự thi hành tăng dần nghiêm ngặt. (Không phủ đường thi hành SQL — xem ghi chú ở FR-008-P02.)
 - **AC-14** — Round-trip `buildVslmFile` → hàm đọc mới trả về `FrameSample[]` bằng đúng dữ liệu gốc (sai số float ≤ 1e-6).
 - **AC-15** — `npm run build` và `npm run lint` của frontend xanh; `mvn clean test` xanh.
 - **AC-16** — Không có request mạng nào chứa toạ độ landmark — kiểm bằng test trên `learningService`.
@@ -321,3 +323,4 @@ Quy tắc chọn clip đại diện: trong các clip của ký hiệu đó, ch�
 
 - **Q-008-1** — Ai viết `description_vi` cho 10 ký hiệu, và khi nào? Chặn bởi giả định A-02 của SRS (mời được người thạo VSL).
 - **Q-008-2** — Có nên khoá màn luyện tập cho các ký hiệu model chưa train, thay vì cho luyện rồi trả điểm vô nghĩa? Cần quyết trước mốc m3.
+- **Q-008-3** — Có đưa Testcontainers + Postgres thật vào bộ test backend không? Hiện không test nào chạy migration thật, nên lỗi cú pháp SQL riêng của Postgres chỉ lộ ra lúc khởi động ứng dụng. Ngoài phạm vi spec 008.
