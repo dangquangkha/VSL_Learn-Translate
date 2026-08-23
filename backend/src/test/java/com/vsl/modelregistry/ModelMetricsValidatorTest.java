@@ -62,4 +62,14 @@ class ModelMetricsValidatorTest {
                 .isInstanceOfSatisfying(ApiException.class,
                         error -> assertThat(error.code()).isEqualTo("INVALID_MODEL_METADATA"));
     }
+
+    @Test
+    void rejectsFreeTextKnownLimitationsBeforeTheyCanLeakParticipantCodesPublicly() {
+        String leakyLimitations = MetricsFixture.validMetrics().replace(
+                "\"ISOLATED_SIGNS_ONLY\"", "\"Weak on participant EXT-A\"");
+
+        assertThatThrownBy(() -> validator.validate(leakyLimitations, 1234))
+                .isInstanceOfSatisfying(ApiException.class,
+                        error -> assertThat(error.code()).isEqualTo("INVALID_MODEL_METADATA"));
+    }
 }

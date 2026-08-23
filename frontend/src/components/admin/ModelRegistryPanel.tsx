@@ -220,7 +220,7 @@ export function ModelRegistryPanel({
               aria-describedby="metrics-help"
             />
             <span className="field__help" id="metrics-help">
-              Cần đủ contract metrics, gồm benchmark environment, split assignments, per-subject accuracy và T-02.
+              Cần đủ contract metrics, gồm benchmark environment, split assignments, per-subject accuracy, T-02 và knownLimitations bằng mã public allowlist.
             </span>
           </label>
           {formError && <p className="form-error" role="alert">{formError}</p>}

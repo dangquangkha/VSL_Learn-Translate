@@ -89,6 +89,8 @@ class DatasetStatsServiceTest {
         assertThat(result.activeModelEvaluation().perSubjectAccuracy())
                 .extracting(PublicStatsDTO.SubjectAccuracy::evaluationAlias)
                 .containsExactly("TEST-A-01");
+        assertThat(result.activeModelEvaluation().knownLimitations()).containsExactly(
+                "Chỉ hỗ trợ nhận dạng ký hiệu đơn lẻ, chưa hỗ trợ câu VSL liên tục.");
         assertThat(mapper.writeValueAsString(result)).doesNotContain("EXT-A", "EXT-B", "TEAM-01");
     }
 
@@ -153,6 +155,66 @@ class DatasetStatsServiceTest {
                         error -> assertThat(error.code()).isEqualTo("STATS_UNAVAILABLE"));
     }
 
+    @Test
+    void nullRequiredModelMetricFailsClosedInsteadOfBecomingZero() throws Exception {
+        var metrics = (com.fasterxml.jackson.databind.node.ObjectNode)
+                mapper.readTree(MetricsFixture.validMetrics());
+        metrics.putNull("browserLatencyMs");
+        when(statsRepository.load(DatasetStatsRepository.Scope.PUBLIC_CONSENTED)).thenReturn(snapshot());
+        when(modelRepository.findByActiveTrue()).thenReturn(Optional.of(activeModel(metrics)));
+
+        assertThatThrownBy(service::getPublicStats)
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.status().value()).isEqualTo(503);
+                    assertThat(error.code()).isEqualTo("STATS_UNAVAILABLE");
+                });
+    }
+
+    @Test
+    void nullPerSubjectMetricFailsClosedInsteadOfPublishingFabricatedAccuracy() throws Exception {
+        var metrics = (com.fasterxml.jackson.databind.node.ObjectNode)
+                mapper.readTree(MetricsFixture.validMetrics());
+        ((com.fasterxml.jackson.databind.node.ObjectNode) metrics.path("perSubjectAccuracy").get(0))
+                .putNull("top1Accuracy");
+        when(statsRepository.load(DatasetStatsRepository.Scope.PUBLIC_CONSENTED)).thenReturn(snapshot());
+        when(modelRepository.findByActiveTrue()).thenReturn(Optional.of(activeModel(metrics)));
+
+        assertThatThrownBy(service::getPublicStats)
+                .isInstanceOfSatisfying(ApiException.class,
+                        error -> assertThat(error.code()).isEqualTo("STATS_UNAVAILABLE"));
+    }
+
+    @Test
+    void missingPerSubjectAccuracyIsReportedAsInvalidEvaluationMetadata() throws Exception {
+        var metrics = (com.fasterxml.jackson.databind.node.ObjectNode)
+                mapper.readTree(MetricsFixture.validMetrics());
+        metrics.remove("perSubjectAccuracy");
+        when(statsRepository.load(DatasetStatsRepository.Scope.PUBLIC_CONSENTED)).thenReturn(snapshot());
+        when(modelRepository.findByActiveTrue()).thenReturn(Optional.of(activeModel(metrics)));
+
+        assertThatThrownBy(service::getPublicStats)
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.status().value()).isEqualTo(503);
+                    assertThat(error.code()).isEqualTo("STATS_UNAVAILABLE");
+                    assertThat(error.getMessage()).isEqualTo("Active model evaluation metadata is invalid");
+                });
+    }
+
+    @Test
+    void freeTextKnownLimitationContainingParticipantCodeFailsClosed() throws Exception {
+        var metrics = (com.fasterxml.jackson.databind.node.ObjectNode)
+                mapper.readTree(MetricsFixture.validMetrics());
+        metrics.putArray("knownLimitations").add("Weak on participant EXT-A");
+        when(statsRepository.load(DatasetStatsRepository.Scope.PUBLIC_CONSENTED)).thenReturn(snapshot());
+        when(modelRepository.findByActiveTrue()).thenReturn(Optional.of(activeModel(metrics)));
+
+        assertThatThrownBy(service::getPublicStats)
+                .isInstanceOfSatisfying(ApiException.class, error -> {
+                    assertThat(error.status().value()).isEqualTo(503);
+                    assertThat(error.code()).isEqualTo("STATS_UNAVAILABLE");
+                });
+    }
+
     private DatasetSnapshot snapshot() {
         return new DatasetSnapshot(
                 new Counts(10, 6, 2, 1, 1, 3),
@@ -172,6 +234,10 @@ class DatasetStatsServiceTest {
     private ModelVersion activeModel() throws Exception {
         var metrics = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(MetricsFixture.validMetrics());
         metrics.put("modelSizeBytes", 1234);
+        return activeModel(metrics);
+    }
+
+    private ModelVersion activeModel(com.fasterxml.jackson.databind.node.ObjectNode metrics) {
         ModelVersion model = ModelVersion.create(UUID.randomUUID(), "1.2.0", "models/1.2.0/model.onnx",
                 "22c0ff1688cddde59683322e549c51a0b470135f084c2142bc1940a4919f0767",
                 "a".repeat(64), mapper.valueToTree(ModelContract.requiredSignature()), metrics,

@@ -3,7 +3,7 @@
 **Feature Branch**: 011-admin-registry-stats
 **Created**: 2026-08-19
 **Last Updated**: 2026-08-23
-**Status**: In Progress — P5-1 through P5-5 implemented and verified; P5-6 remains
+**Status**: In Progress — P5-1 through P5-6 implemented and locally verified; T-10 integration remains
 **Input**: SRS FR-D01 đến FR-D04, DR-E04 đến DR-E06, NFR-P05, NFR-S02, NFR-S04, NFR-S06; Spec 010 P1 Foundation.
 
 ---
@@ -143,9 +143,9 @@ Backend SHALL chỉ kiểm tra cấu trúc/metadata artifact và SHALL NOT gọi
 - **FR-014 (State-driven)**: WHILE một client gọi GET /api/stats/public, THE Stats Service SHALL trả:
   1. các metric FR-013;
   2. phân bố một chiều region, handedness, knows_vsl và age_group của eligible public participant có ít nhất một clip ACCEPTED;
-  3. activeModelEvaluation gồm benchmark không gắn participant, accuracy theo từng người Test A/Test B đủ publish_dataset consent, aggregate accuracy được tính lại chỉ từ những người này và knownLimitations.
+  3. activeModelEvaluation gồm benchmark không gắn participant, accuracy theo từng người Test A/Test B đủ publish_dataset consent, aggregate accuracy được tính lại chỉ từ những người này và knownLimitations được ánh xạ từ mã public đã duyệt.
 
-  Accuracy theo từng người SHALL chỉ dùng public alias dạng TEST-A-01 hoặc TEST-B-01 được tạo riêng cho response, SHALL NOT trả participant code/id nội bộ. Aggregate top-1/top-3 theo split SHALL là trung bình có trọng số sampleCount của các per-subject entries đủ consent. Response SHALL có publishedTestSubjectCount và withheldTestSubjectCount; modelEvaluationStatus SHALL là AVAILABLE khi không có entry bị giữ lại, PARTIAL_PUBLISH_CONSENT khi còn cả entry công bố được và bị giữ lại, hoặc NO_PUBLISHABLE_TEST_METRICS khi không có entry công bố được. Trạng thái cuối SHALL dùng accuracy fields = null, không phải 0. Response SHALL NOT chứa session id, clip id, object key, URL hoặc tổ hợp cross-tab có thể liên kết ngược một hàng collection. Nếu chưa có model active, activeModelEvaluation SHALL là null và modelEvaluationStatus SHALL là NO_ACTIVE_MODEL; dataset stats còn lại vẫn SHALL được trả.
+  Accuracy theo từng người SHALL chỉ dùng public alias dạng TEST-A-01 hoặc TEST-B-01 được tạo riêng cho response, SHALL NOT trả participant code/id nội bộ. Aggregate top-1/top-3 theo split SHALL là trung bình có trọng số sampleCount của các per-subject entries đủ consent. Response SHALL có publishedTestSubjectCount và withheldTestSubjectCount; modelEvaluationStatus SHALL là AVAILABLE khi không có entry bị giữ lại, PARTIAL_PUBLISH_CONSENT khi còn cả entry công bố được và bị giữ lại, hoặc NO_PUBLISHABLE_TEST_METRICS khi không có entry công bố được. Trạng thái cuối SHALL dùng accuracy fields = null, không phải 0. knownLimitations SHALL chỉ chứa fixed public text từ allowlist backend; free text do ADMIN nhập SHALL NOT đi vào response public. Response SHALL NOT chứa session id, clip id, object key, URL hoặc tổ hợp cross-tab có thể liên kết ngược một hàng collection. Nếu chưa có model active, activeModelEvaluation SHALL là null và modelEvaluationStatus SHALL là NO_ACTIVE_MODEL; dataset stats còn lại vẫn SHALL được trả.
 
 - **FR-015 (State-driven)**: WHILE an ADMIN gọi GET /api/admin/stats, THE Stats Service SHALL trả:
   1. toàn bộ aggregate của FR-013 cho phạm vi nội bộ;
@@ -158,7 +158,9 @@ Backend SHALL chỉ kiểm tra cấu trúc/metadata artifact và SHALL NOT gọi
 
 ### 3.4 Vocabulary & Frontend Consumption
 
-- **FR-016 (Event-driven)**: WHEN an ADMIN tạo hoặc cập nhật sign, phrase, phrase_signs hoặc phrase_orders, THE Vocabulary Service SHALL yêu cầu dictionary_source không rỗng cho nội dung được dạy/đánh giá; mọi sign id tham chiếu SHALL tồn tại và mỗi sign_id_sequence SHALL có verified_by.
+- **FR-016 (Event-driven)**: WHEN an ADMIN tạo hoặc cập nhật sign, phrase, phrase_signs hoặc phrase_orders, THE Vocabulary Service SHALL yêu cầu dictionary_source tham chiếu authority QIPEDC đã duyệt cho nội dung được dạy/đánh giá; mọi sign id tham chiếu SHALL tồn tại; phrase và mỗi sign_id_sequence SHALL có verified_by trỏ tới participant đã đăng ký với knows_vsl = true.
+
+  Trong P5-6, vì P4-1 chưa cung cấp schema/CRUD vocabulary, THE Backend SHALL expose `POST /api/admin/vocabulary/validate` làm preflight ADMIN-only dùng chung các rule trên và SHALL NOT ghi dữ liệu. WHEN P4-1 bổ sung mutation service, THE service SHALL gọi cùng validator bên trong transaction trước khi persist; endpoint preflight SHALL NOT được coi là thay thế mutation transaction.
 
 - **FR-017 (State-driven)**: WHILE an ADMIN sử dụng Admin Dashboard, THE frontend SHALL cho phép xem stats, lọc review queue, gửi quyết định review, upload model, xem model history và kích hoạt model; mọi lỗi API SHALL hiển thị error code và thông điệp có thể hành động.
 
@@ -186,7 +188,7 @@ Backend SHALL chỉ kiểm tra cấu trúc/metadata artifact và SHALL NOT gọi
 
 - **FR-027 (Unwanted)**: IF quyết định review có status ngoài ACCEPTED/REJECTED, clip không ở NEEDS_REVIEW, hoặc REJECTED thiếu rejection_reason, THEN THE Quality Service SHALL trả 400 INVALID_REVIEW_DECISION hoặc 409 INVALID_QUALITY_TRANSITION và SHALL không sửa clip.
 
-- **FR-028 (Unwanted)**: IF vocabulary mutation thiếu dictionary_source, tham chiếu sign không tồn tại hoặc phrase order thiếu verified_by, THEN THE Vocabulary Service SHALL trả 400 với code INVALID_VOCABULARY_SOURCE hoặc INVALID_PHRASE_ORDER và SHALL rollback toàn bộ mutation.
+- **FR-028 (Unwanted)**: IF vocabulary mutation thiếu/sử dụng dictionary_source ngoài allowlist QIPEDC, tham chiếu sign không tồn tại, phrase thiếu fluent verified_by hoặc phrase order thiếu sequence/fluent verified_by, THEN THE Vocabulary Service SHALL trả 400 với code INVALID_VOCABULARY_SOURCE hoặc INVALID_PHRASE_ORDER và SHALL rollback toàn bộ mutation. IF provenance registry lỗi, THEN service SHALL trả 503 VOCABULARY_PROVENANCE_UNAVAILABLE và SHALL fail closed.
 
 ---
 
@@ -289,7 +291,7 @@ Metrics tối thiểu SHALL theo contract:
 | subjectSplitAssignments | yes | array gồm participantCode và split TRAIN/VAL/TEST_A/TEST_B |
 | perSubjectAccuracy | yes | array gồm participantCode, split TEST_A/TEST_B, top1Accuracy [0,1], top3Accuracy [0,1], sampleCount > 0 |
 | accuracyByMetadata | yes | aggregate một chiều theo handedness, knowsVsl, ageGroup và region |
-| knownLimitations | yes | non-empty string array |
+| knownLimitations | yes | non-empty array gồm mã public allowlist duy nhất: ISOLATED_SIGNS_ONLY, LIMITED_REGIONAL_COVERAGE, NOVICE_SIGNER_DATA_ONLY, TEST_B_NOT_AVAILABLE |
 
 modelSizeBytes SHALL được backend tính từ artifact, không tin giá trị caller. Registry SHALL kiểm tra top3AccuracyTestA >= top1AccuracyTestA; mọi participantCode tồn tại và mỗi participant chỉ xuất hiện trong đúng một split; participant có is_team_member = true chỉ được ở TRAIN; VAL, TEST_A và TEST_B chỉ chứa người ngoài nhóm; participant có knows_vsl = true chỉ được ở TEST_B khi nhánh Test B tồn tại. perSubjectAccuracy SHALL chỉ chứa participant thuộc TEST_A/TEST_B, mỗi cặp participantCode + split không trùng và top3Accuracy >= top1Accuracy. accuracyByMetadata SHALL chứa bốn array handedness, knowsVsl, ageGroup và region; mỗi phần tử có key, accuracy trong [0,1] và sampleCount > 0. T-02 chặn registration; top1AccuracyTestA, browserLatencyMs và modelSizeBytes quyết định release_eligible/activation, còn các metric khác được báo cáo nhưng không chặn activation.
 
@@ -362,7 +364,7 @@ GET /api/stats/public SHALL trả:
       "ageGroup": [],
       "region": []
     },
-    "knownLimitations": ["Model recognizes isolated signs, not continuous VSL sentences."]
+    "knownLimitations": ["Chỉ hỗ trợ nhận dạng ký hiệu đơn lẻ, chưa hỗ trợ câu VSL liên tục."]
   }
 }
 ~~~
@@ -372,6 +374,24 @@ clipsPerClass SHALL có đúng 51 phần tử theo thứ tự shared/labels.json
 Trong mỗi split, Stats Service SHALL lọc publish_dataset consent, sắp xếp subject theo participant code nội bộ tăng dần rồi gán alias TEST-A-01... hoặc TEST-B-01...; mapping alias-to-code SHALL không được trả hoặc ghi log.
 
 GET /api/admin/stats SHALL dùng scope = ADMIN_INTERNAL và bổ sung contributorProgress, rejectionRateBySign và modelMetricsHistory.
+
+### 5.3.1 Admin Vocabulary Validation Contract
+
+`POST /api/admin/vocabulary/validate` SHALL nhận JSON camelCase:
+
+~~~json
+{
+  "mutationType": "PHRASE_ORDER",
+  "dictionarySource": "QIPEDC: xin-chao",
+  "signIds": [],
+  "signIdSequence": [7, 8],
+  "verifiedBy": "fluent-vsl-01"
+}
+~~~
+
+`mutationType` SHALL là `SIGN`, `PHRASE`, `PHRASE_SIGNS` hoặc `PHRASE_ORDER`. Mọi mutation SHALL có `dictionarySource` khớp `QIPEDC` hoặc `QIPEDC: <mục-tra-cứu>` sau trim; `PHRASE_SIGNS` SHALL có ít nhất một `signId`; `PHRASE` SHALL có `verifiedBy`; `PHRASE_ORDER` SHALL có sequence không rỗng và `verifiedBy`. Validator SHALL kiểm tra mọi id trong `signIds` và `signIdSequence` tồn tại bằng vocabulary sign directory, đồng thời SHALL tra `verifiedBy` trong participant directory và chỉ chấp nhận profile có `knowsVsl = true`. Response 200 SHALL trả payload đã normalize cùng `valid = true`; endpoint SHALL không tạo/cập nhật record. IF participant directory không khả dụng, endpoint SHALL trả 503 `VOCABULARY_PROVENANCE_UNAVAILABLE` và SHALL NOT trả valid=true.
+
+Source/type/reference thường không hợp lệ SHALL trả 400 `INVALID_VOCABULARY_SOURCE`; sequence, verifier hoặc reference của `PHRASE_ORDER` không hợp lệ SHALL trả 400 `INVALID_PHRASE_ORDER`. `/api/admin/**` RBAC SHALL áp dụng 401/403 như FR-019.
 
 ### 5.4 Canonical Labels Hash
 
@@ -439,9 +459,9 @@ details SHALL không chứa credential, presigned URL, raw payload hoặc stack 
 - **AC-011 [FR-011]**: Given clip NEEDS_REVIEW, when ADMIN reject với reason, then clip REJECTED và audit reviewer/time/reason được lưu.
 - **AC-012 [FR-012]**: Given bốn tổ hợp quality status và use_in_project, when export manifest, then chỉ clip ACCEPTED có use_in_project = true xuất hiện.
 - **AC-013 [FR-013]**: Given fixture có accepted/rejected/pending và một label không có clip, when tính stats, then mọi công thức khớp định nghĩa và clipsPerClass vẫn có đủ 51 label.
-- **AC-014 [FR-014]**: Given test subjects có/không có publish consent, when GET public stats, then dataset, per-subject metrics và weighted top-1/top-3 chỉ dùng người có consent, dùng TEST-A/TEST-B alias thay participant code, counts/status phản ánh đủ/partial/zero publish consent, không có internal identifier/cross-tab; zero eligible subject tạo null + NO_PUBLISHABLE_TEST_METRICS, còn không có active model vẫn trả dataset stats với activeModelEvaluation = null.
+- **AC-014 [FR-014]**: Given test subjects có/không có publish consent, when GET public stats, then dataset, per-subject metrics và weighted top-1/top-3 chỉ dùng người có consent, dùng TEST-A/TEST-B alias thay participant code, counts/status phản ánh đủ/partial/zero publish consent, knownLimitations chỉ là fixed text từ allowlisted code và không có internal identifier/free text/cross-tab; zero eligible subject tạo null + NO_PUBLISHABLE_TEST_METRICS, còn không có active model vẫn trả dataset stats với activeModelEvaluation = null.
 - **AC-015 [FR-015]**: Given ADMIN và dữ liệu fixture, when GET admin stats, then response có scope ADMIN_INTERNAL, contributor progress, rejection by sign và model history gồm per-subject accuracy đúng participant code nội bộ.
-- **AC-016 [FR-016]**: Given vocabulary payload có source và references hợp lệ, when ADMIN lưu, then mutation atomic và dữ liệu nguồn/verified order được bảo toàn.
+- **AC-016 [FR-016]**: Given vocabulary payload có QIPEDC source, references và fluent verifier registry hợp lệ, when ADMIN gọi validation preflight, then nhận payload normalized `valid = true` và không có DB mutation; UNVERIFIED/invented source, unknown verifier hoặc profile knows_vsl = false bị từ chối. Khi P4 mutation service tồn tại, service đó vẫn phải gọi cùng validator trong transaction để mutation atomic và dữ liệu nguồn/verified order được bảo toàn.
 - **AC-017 [FR-017]**: Given ADMIN dashboard, when thực hiện từng flow stats/review/model, then UI gọi đúng API, phản ánh kết quả và hiển thị stable error code khi lỗi.
 - **AC-018 [FR-018]**: Given public stats hợp lệ, when mở transparency page, then trang hiển thị generatedAt, giải thích metric, per-subject test accuracy, known limitations và không biến field thiếu thành 0.
 - **AC-019 [FR-019]**: Given cùng admin endpoint, when gọi anonymous và authenticated non-admin, then lần lượt nhận 401 và 403, không mutation, không presigned URL.
@@ -453,7 +473,7 @@ details SHALL không chứa credential, presigned URL, raw payload hoặc stack 
 - **AC-025 [FR-025]**: Given R2 upload hoặc presign bị fault injection, when request chạy, then nhận 503, DB rollback và không có object mồ côi mới.
 - **AC-026 [FR-026]**: Given stats query/schema lỗi hoặc public-scope guard phát hiện consent violation, when GET stats, then nhận 503 STATS_UNAVAILABLE thay vì zero response.
 - **AC-027 [FR-027]**: Given status/reason/transition review không hợp lệ, when PATCH clip, then nhận 400 hoặc 409 đúng code và clip không đổi.
-- **AC-028 [FR-028]**: Given vocabulary thiếu source hoặc reference invalid, when lưu, then nhận stable 400 code và không có partial mutation.
+- **AC-028 [FR-028]**: Given vocabulary thiếu source, reference invalid hoặc phrase order thiếu sequence/verifier, when gọi preflight hoặc lưu qua P4 sau này, then nhận stable 400 code; preflight không ghi dữ liệu và mutation transaction không được để lại partial state.
 
 ### 6.2 Non-functional Gates
 
@@ -478,6 +498,7 @@ details SHALL không chứa credential, presigned URL, raw payload hoặc stack 
 - Workflow phê duyệt nhiều cấp hoặc role quản trị ngoài ADMIN.
 - Công bố raw clip/dataset ra internet.
 - Thay thế module Consent/Collection của P3 hoặc AI pipeline của P1; feature này chỉ tích hợp qua contract.
+- Schema, seed và CRUD vocabulary thuộc P4-1; P5-6 chỉ cung cấp validator cùng ADMIN preflight endpoint, không tạo mutation giả khi persistence boundary chưa tồn tại.
 
 ---
 
@@ -491,6 +512,7 @@ details SHALL không chứa credential, presigned URL, raw payload hoặc stack 
 4. Public stats chỉ dùng publish_dataset = true; training export dùng use_in_project = true.
 5. Khi stats dependency lỗi, API trả 503; không giả lập zero dataset.
 6. Idle là label id 0 theo shared/labels.json; totalClasses hiện tại là 51.
+7. P5-6 dùng validation-only endpoint cho vocabulary; P4-1 phải tái sử dụng `VocabularyMutationValidator` trong transaction CRUD thay vì gọi HTTP nội bộ.
 
 ### Assumptions
 
@@ -499,6 +521,7 @@ details SHALL không chứa credential, presigned URL, raw payload hoặc stack 
 - Consent records bất biến theo version; record có signed_at mới nhất là consent hiệu lực.
 - ADMIN authentication/role được module auth hiện có cung cấp.
 - R2 client có thể upload, HEAD/check object, delete và tạo presigned GET URL nhưng credential không lộ qua API.
+- P4-1 sẽ sở hữu migration/entity/repository/seed vocabulary và tích hợp validation boundary đã có trước khi persist.
 
 ### Open Questions
 

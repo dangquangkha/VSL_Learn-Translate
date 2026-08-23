@@ -2,7 +2,7 @@
 
 **Feature Branch**: `011-admin-registry-stats`
 **Created**: 2026-08-19
-**Updated**: 2026-08-23 — Bổ sung kế hoạch TDD và file boundary cho P5-5 review queue
+**Updated**: 2026-08-23 — Bổ sung kế hoạch TDD và file boundary cho P5-6 transparency/vocabulary validation
 **Owner**: Đức (P5)
 **Spec**: [`specs/011-admin-registry-stats/spec.md`](spec.md)
 
@@ -10,7 +10,7 @@
 
 ## 1. Overview
 
-P5 triển khai theo từng cổng: P5-1 `modelregistry`, P5-2 `stats`, P5-3 admin dashboard và P5-4 `quality` đã hoàn tất; review-queue/transparency frontend và admin vocabulary vẫn là các giai đoạn sau trong `tasks.md`. Backend tuân thủ lược đồ SRS §7.3, API verb SRS §7.2 và contract chi tiết của spec v3.
+P5 triển khai theo từng cổng: P5-1 `modelregistry`, P5-2 `stats`, P5-3 admin dashboard, P5-4 `quality` và P5-5 review queue đã hoàn tất; P5-6 bổ sung trang transparency public và validation boundary cho admin vocabulary. Backend tuân thủ lược đồ SRS §7.3, API verb SRS §7.2 và contract chi tiết của spec v3.
 
 ### Architecture Diagram
 ```
@@ -94,13 +94,30 @@ Client / FE                              Backend Spring Boot (P5)               
   3. Viết interaction test chứng minh REJECTED bị khóa khi reason rỗng, gửi reason hợp lệ, reload queue và hiển thị stable API error khi mutation lỗi.
   4. Chạy test để thấy fail vì API/component chưa tồn tại, rồi mới viết code tối thiểu cho xanh.
 
-### Step 7: Admin Vocabulary Validation (FR-D03)
-- Thêm validation `dictionary_source` non-empty trong endpoint admin vocabulary (wrap P4's module hoặc tạo `AdminVocabularyController`).
+### Step 7: Public Dataset Transparency (`P5-6`, `T-9.1`)
+- Tạo `frontend/src/services/publicStatsService.ts` làm typed boundary duy nhất cho `GET /api/stats/public`, chỉ chấp nhận scope `PUBLIC_CONSENTED`, hỗ trợ `AbortSignal` và giữ stable backend error `code/message/correlationId`.
+- Tạo route lazy public `/transparency` trong `frontend/src/App.tsx` và link public `Minh bạch dữ liệu` trong `Navbar.tsx`; route không đi qua `ProtectedRoute`, link active có `aria-current="page"`.
+- Tạo page/component cô lập trong `frontend/src/pages/TransparencyPage.tsx` và `frontend/src/components/transparency/`:
+  - Overview hiển thị `scope`, `generatedAt`, aggregate FR-013 và diễn giải đúng công thức average/rejection rate.
+  - Class/metadata distribution dùng semantic `<progress>` kèm số đếm đọc được; không thêm chart dependency và không dùng màu làm tín hiệu duy nhất.
+  - Model evaluation chỉ hiển thị public alias, throughput và fixed limitation text từ backend allowlist; `activeModelEvaluation = null`, accuracy/benchmark nullable hoặc field thiếu hiển thị đúng `Chưa công bố` không kèm unit thừa, tuyệt đối không suy diễn thành zero.
+  - Loading/error/empty/contract-mismatch có thông báo hành động được; retry giữ nguyên public route.
+- TDD trong `frontend/tests/publicStatsService.test.ts` và `frontend/tests/TransparencyPage.test.tsx` chứng minh API path, abort signal, loading/error/retry, 51-class contract, alias privacy, null/missing metric và route public.
+- CSS riêng `frontend/src/pages/TransparencyPage.css`: accessible/ethical, content-first, focus-visible, responsive 375 px và reduced-motion; không thay design system toàn app.
 
-### Step 8: Verification & TIENDO.html
-- Chạy `npm.cmd test`, `npm.cmd run lint`, `npm.cmd run build` cho frontend; giữ `mvn clean verify` và PostgreSQL Flyway integration test làm bằng chứng backend P5-4 hiện hữu, không sửa backend trong P5-5.
-- Đối chiếu thủ công responsive 375 px, keyboard focus, empty/loading/error, presigned URL hết hạn và transition race 409 nếu môi trường browser/backend thật sẵn sàng.
-- Chỉ cập nhật `TIENDO.html` (P5-5 → `done`, P5-6 → `doing`) và `tasks.md` T-8.1 → `[X]` sau khi frontend test/lint/build cuối cùng đều xanh.
+### Step 8: Admin Vocabulary Validation (`P5-6`, `T-9.2`, FR-D03)
+- P4-1 vocabulary CRUD/schema/seed chưa tồn tại, vì vậy P5-6 không tạo migration hoặc mutation giả. Tạo validation boundary có thể được P4 gọi bên trong transaction sau này:
+  - `VocabularyValidationRequest/Response` mô tả `mutationType`, `dictionarySource`, `signIds`, `signIdSequence`, `verifiedBy`.
+  - `VocabularyMutationValidator` chỉ nhận authority QIPEDC đã duyệt; kiểm tra mọi sign reference bằng `SignDirectory`; yêu cầu registered participant có `knowsVsl=true` cho `PHRASE`/`PHRASE_ORDER`, và sequence cho `PHRASE_ORDER`.
+  - `AdminVocabularyController` cung cấp `POST /api/admin/vocabulary/validate`; `/api/admin/**` giữ RBAC hiện hữu. Endpoint chỉ xác nhận validation, không ghi dữ liệu.
+- Trả 400 stable `INVALID_VOCABULARY_SOURCE` khi source/type/reference thường không hợp lệ; trả `INVALID_PHRASE_ORDER` khi sequence/reference/order verifier không hợp lệ; trả 503 `VOCABULARY_PROVENANCE_UNAVAILABLE` khi verifier registry lỗi.
+- TDD trong `VocabularyMutationValidatorTest` và `AdminVocabularyWebSecurityTest`: valid request, source trống/UNVERIFIED, sign không tồn tại, phrase/order thiếu hoặc unknown/non-fluent verifier, registry lỗi, null body, anonymous 401, learner 403 và ADMIN 200.
+
+### Step 9: Verification & TIENDO.html
+- Chạy focused tests sau từng red/green, rồi `npm.cmd test`, `npm.cmd run lint`, `npm.cmd run build` và `mvn.cmd test` cuối cùng.
+- Đối chiếu static responsive/focus/reduced-motion/privacy contract; runtime browser/backend thật chỉ được báo là đã quan sát nếu thực sự chạy.
+- Chỉ sau khi các gate cuối cùng xanh: đánh dấu T-9.1/T-9.2 `[X]`, cập nhật trạng thái Spec 011, và chỉ sửa status data block trong `TIENDO.html` để P5-6 → `done`.
+- Chạy `git diff --check`, secret-pattern scan, review staged scope, commit Conventional Commit và báo riêng hash/worktree/divergence/push state.
 
 ---
 
@@ -114,3 +131,5 @@ Client / FE                              Backend Spring Boot (P5)               
 | `GET /api/model/active` bị gọi nhiều | `@Cacheable` + `@CacheEvict` khi activate model mới. |
 | Presigned video URL hết hạn trong lúc ADMIN đang duyệt | Hiển thị expiry, không autoplay/preload toàn bộ video và cung cấp refresh để lấy page cùng filter với URL mới. |
 | Hai ADMIN cùng duyệt một clip | Backend row-lock/transition là nguồn sự thật; UI hiển thị stable `INVALID_QUALITY_TRANSITION` rồi cho phép reload queue, không tự ghi đè. |
+| Public DTO có field null/thiếu hoặc backend trả thiếu class | Formatter dùng sentinel `Chưa công bố`, cảnh báo contract mismatch và không tự chèn zero. |
+| P4 vocabulary module chưa tồn tại | P5-6 chỉ cung cấp validator + ADMIN validation endpoint; không tạo schema/CRUD/seed lấn phạm vi P4-1. |

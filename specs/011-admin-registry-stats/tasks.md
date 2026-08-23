@@ -2,7 +2,7 @@
 
 **Feature Branch**: `011-admin-registry-stats`
 **Created**: 2026-08-19
-**Updated**: 2026-08-23 — Hoàn tất T-8.1 FE clip review queue
+**Updated**: 2026-08-23 — Hoàn tất P5-6 transparency và admin vocabulary validation boundary
 **Owner**: Đức (P5)
 **Spec**: [`spec.md`](spec.md) · **Plan**: [`plan.md`](plan.md)
 
@@ -103,8 +103,14 @@
 
 ## Giai đoạn ④ — Transparency Page (`P5-6`, chờ FE Shell + số liệu P1)
 
-- [ ] **T-9.1**: FE trang minh bạch dataset — biểu đồ phân bố, số liệu tổng quan, metadata distribution
-- [ ] **T-9.2**: Admin vocabulary validation (FR-D03) — thêm endpoint wrapper bắt buộc `dictionary_source`
+- [X] **T-9.1**: FE trang minh bạch dataset — biểu đồ phân bố, số liệu tổng quan, metadata distribution
+  - Public lazy route `/transparency` gọi `GET /api/stats/public`, khóa scope `PUBLIC_CONSENTED`, có loading/error/retry và generatedAt/scope
+  - Hiển thị đủ aggregate, 51-class contract, bốn metadata axes, public model aliases/throughput/fixed limitations; null hoặc field thiếu dùng `Chưa công bố` không kèm unit thừa, không tự điền zero
+  - Semantic progress/table fallback, responsive 375 px, focus-visible/reduced-motion/aria-current; contract/UI tests bao phủ privacy và missing metrics
+- [X] **T-9.2**: Admin vocabulary validation (FR-D03) — thêm endpoint wrapper bắt buộc `dictionary_source`
+  - `POST /api/admin/vocabulary/validate` ADMIN-only; normalize/validate mutation type, QIPEDC source, sign references và registered fluent verifier cho phrase/order
+  - Stable 400 `INVALID_VOCABULARY_SOURCE` / `INVALID_PHRASE_ORDER`, 503 `VOCABULARY_PROVENANCE_UNAVAILABLE`; 401/403/ADMIN contract có WebMvc tests
+  - Endpoint chỉ preflight, không ghi DB; schema/CRUD/seed vẫn thuộc P4-1 và phải gọi cùng validator trong mutation transaction
 
 ---
 

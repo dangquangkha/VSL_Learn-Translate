@@ -229,11 +229,15 @@ public final class ModelMetricsValidator {
 
     private static void validateKnownLimitations(JsonNode node) {
         if (!node.isArray() || node.isEmpty()) {
-            throw invalidMetadata("knownLimitations must be a non-empty string array");
+            throw invalidMetadata("knownLimitations must be a non-empty reviewed-code array");
         }
+        Set<String> seen = new HashSet<>();
         for (JsonNode limitation : node) {
-            if (!limitation.isTextual() || limitation.asText().isBlank()) {
-                throw invalidMetadata("knownLimitations must contain only non-empty strings");
+            if (!limitation.isTextual()
+                    || !PublicKnownLimitationCatalog.isSupportedCode(limitation.asText())
+                    || !seen.add(limitation.asText())) {
+                throw invalidMetadata("knownLimitations must contain unique reviewed public codes: "
+                        + PublicKnownLimitationCatalog.supportedCodes());
             }
         }
     }

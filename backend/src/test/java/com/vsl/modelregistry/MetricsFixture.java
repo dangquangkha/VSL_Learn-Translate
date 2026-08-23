@@ -51,7 +51,7 @@ public final class MetricsFixture {
                     "ageGroup": [{"key": "18-24", "accuracy": 0.87, "sampleCount": 18}],
                     "region": [{"key": "SOUTH", "accuracy": 0.87, "sampleCount": 18}]
                   },
-                  "knownLimitations": ["Isolated signs only"],
+                  "knownLimitations": ["ISOLATED_SIGNS_ONLY"],
                   "modelSizeBytes": 999999999
                 }
                 """;

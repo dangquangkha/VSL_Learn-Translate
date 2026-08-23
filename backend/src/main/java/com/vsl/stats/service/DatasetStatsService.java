@@ -6,6 +6,7 @@ import com.vsl.common.api.ApiException;
 import com.vsl.modelregistry.entity.ModelVersion;
 import com.vsl.modelregistry.repository.ModelVersionRepository;
 import com.vsl.modelregistry.validation.LabelCatalog;
+import com.vsl.modelregistry.validation.PublicKnownLimitationCatalog;
 import com.vsl.participant.ParticipantDirectory;
 import com.vsl.participant.ParticipantDirectory.ParticipantProfile;
 import com.vsl.stats.dto.AdminStatsDTO;
@@ -140,22 +141,24 @@ public class DatasetStatsService {
 
     private ModelEvaluation publicEvaluation(ModelVersion model) {
         JsonNode metrics = model.getMetrics();
+        if (metrics == null || !metrics.isObject() || model.getSemver() == null
+                || model.getSemver().isBlank()) {
+            throw invalidEvaluation();
+        }
         List<InternalSubjectAccuracy> allEntries = new ArrayList<>();
         Set<String> codes = new HashSet<>();
-        JsonNode perSubject = metrics.path("perSubjectAccuracy");
-        if (!perSubject.isArray()) {
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "STATS_UNAVAILABLE",
-                    "Active model evaluation metadata is invalid");
+        JsonNode perSubject = metrics.get("perSubjectAccuracy");
+        if (perSubject == null || !perSubject.isArray()) {
+            throw invalidEvaluation();
         }
         for (JsonNode entry : perSubject) {
             InternalSubjectAccuracy parsed = new InternalSubjectAccuracy(
-                    entry.path("participantCode").asText(), entry.path("split").asText(),
-                    entry.path("top1Accuracy").asDouble(), entry.path("top3Accuracy").asDouble(),
-                    entry.path("sampleCount").asInt());
+                    requiredText(entry, "participantCode"), requiredText(entry, "split"),
+                    requiredRatio(entry, "top1Accuracy"), requiredRatio(entry, "top3Accuracy"),
+                    requiredInteger(entry, "sampleCount"));
             if (parsed.code().isBlank() || !Set.of("TEST_A", "TEST_B").contains(parsed.split())
-                    || parsed.sampleCount() <= 0) {
-                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "STATS_UNAVAILABLE",
-                        "Active model evaluation metadata is invalid");
+                    || parsed.sampleCount() <= 0 || parsed.top3() < parsed.top1()) {
+                throw invalidEvaluation();
             }
             allEntries.add(parsed);
             codes.add(parsed.code());
@@ -205,11 +208,14 @@ public class DatasetStatsService {
 
         PublicStatsDTO.ActiveModelEvaluation body = new PublicStatsDTO.ActiveModelEvaluation(
                 model.getSemver(), testA.top1(), testA.top3(), testB.top1(), testB.top3(),
-                metrics.path("browserLatencyMs").asDouble(),
-                metrics.path("throughputPredictionsPerSecond").asDouble(),
-                metrics.path("modelSizeBytes").asLong(), metrics.path("quantization").asText(),
-                metrics.path("goldenSampleCount").asInt(), metrics.path("goldenMaxLogitDiff").asDouble(),
-                publicEntries, publicMetadataAccuracy(publishedEntries, profiles), stringList(metrics.path("knownLimitations")));
+                requiredNonNegative(metrics, "browserLatencyMs"),
+                requiredNonNegative(metrics, "throughputPredictionsPerSecond"),
+                requiredLong(metrics, "modelSizeBytes"), requiredText(metrics, "quantization"),
+                requiredInteger(metrics, "goldenSampleCount"), requiredNonNegative(metrics, "goldenMaxLogitDiff"),
+                publicEntries, publicMetadataAccuracy(publishedEntries, profiles), publicKnownLimitations(metrics));
+        if (body.goldenSampleCount() != 20 || body.goldenMaxLogitDiff() >= 0.001d) {
+            throw invalidEvaluation();
+        }
         return new ModelEvaluation(status, publishedSubjects.size(), withheldSubjects.size(), body);
     }
 
@@ -258,17 +264,80 @@ public class DatasetStatsService {
         return result;
     }
 
-    private static List<String> stringList(JsonNode node) {
-        if (!node.isArray()) {
-            return List.of();
+    private static List<String> publicKnownLimitations(JsonNode metrics) {
+        try {
+            return PublicKnownLimitationCatalog.publicTexts(metrics.get("knownLimitations"));
+        } catch (IllegalArgumentException exception) {
+            throw invalidEvaluation();
         }
-        List<String> result = new ArrayList<>();
-        node.forEach(value -> {
-            if (value.isTextual()) {
-                result.add(value.asText());
-            }
-        });
-        return List.copyOf(result);
+    }
+
+    private static String requiredText(JsonNode node, String field) {
+        if (node == null) {
+            throw invalidEvaluation();
+        }
+        JsonNode value = node.get(field);
+        if (value == null || !value.isTextual() || value.asText().isBlank()) {
+            throw invalidEvaluation();
+        }
+        return value.asText();
+    }
+
+    private static double requiredRatio(JsonNode node, String field) {
+        double value = requiredNumber(node, field);
+        if (value < 0d || value > 1d) {
+            throw invalidEvaluation();
+        }
+        return value;
+    }
+
+    private static double requiredNonNegative(JsonNode node, String field) {
+        double value = requiredNumber(node, field);
+        if (value < 0d) {
+            throw invalidEvaluation();
+        }
+        return value;
+    }
+
+    private static double requiredNumber(JsonNode node, String field) {
+        if (node == null) {
+            throw invalidEvaluation();
+        }
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull() || !value.isNumber()
+                || !Double.isFinite(value.asDouble())) {
+            throw invalidEvaluation();
+        }
+        return value.asDouble();
+    }
+
+    private static int requiredInteger(JsonNode node, String field) {
+        if (node == null) {
+            throw invalidEvaluation();
+        }
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull() || !value.isIntegralNumber()
+                || !value.canConvertToInt()) {
+            throw invalidEvaluation();
+        }
+        return value.asInt();
+    }
+
+    private static long requiredLong(JsonNode node, String field) {
+        if (node == null) {
+            throw invalidEvaluation();
+        }
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull() || !value.isIntegralNumber()
+                || !value.canConvertToLong() || value.asLong() < 0L) {
+            throw invalidEvaluation();
+        }
+        return value.asLong();
+    }
+
+    private static ApiException invalidEvaluation() {
+        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "STATS_UNAVAILABLE",
+                "Active model evaluation metadata is invalid");
     }
 
     private static int splitOrder(String split) {
