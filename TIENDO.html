@@ -126,7 +126,7 @@
 <script>
 /* === BEGIN STATUS DATA ====================================================== */
 const STATUS = {
-  updated:   "2026-08-23 22:44 ICT — merge PR #13 (P5-1..P5-6) và PR #14 (P1-5, P1-6) vào main. Dataset builder + train.py xong. Train thử 4-6 lớp chia theo NGƯỜI: test=P02 acc 0,797 / test=P05 acc 0,537 — còn overfit theo người, chờ đủ dữ liệu đợt 1 (m1) mới chốt P1-7. 111 BE + 21 FE + 41 py test xanh trên main.",
+  updated:   "2026-08-24 00:56 ICT — lane P4 chuyển từ Hùng sang Tài, bắt đầu spec 008 chế độ Học. Phát hiện frontend và ai_pipeline chạy hai hợp đồng ONNX khác nhau: worker dựng 1 tensor [1,32,55,3] trong khi hợp đồng thật là 3 tensor [1,60,75,4]+[1,60,3]+[1,60]; frontend/public/models/ chưa từng có file .onnx nào. P2-2 và P2-4 về doing vì đường suy luận client chưa chạy thật lần nào — cần Khải biết.",
   updatedBy: "P1 (Tài)",
 
   /* Mốc đồng bộ cả nhóm — sửa tay: "todo" | "done" */
@@ -153,9 +153,9 @@ const STATUS = {
 
     { id:"P2", name:"Khải", role:"Shell + chế độ Dịch", tasks:[
       { id:"P2-1",  ph:1, lb:"FE shell (Vite+React+TS, router, API client, JWT)", status:"done", gate:"shell" },
-      { id:"P2-2",  ph:2, lb:"Web Worker + nạp ONNX",            status:"done", needs:["onnxDummy"] },
+      { id:"P2-2",  ph:2, lb:"Web Worker + nạp ONNX",            status:"doing", needs:["onnxDummy"] },
       { id:"P2-3",  ph:2, lb:"Ring buffer 2s + sliding window",  status:"done", needs:["useLandmarks"] },
-      { id:"P2-4",  ph:3, lb:"Decoder (0.7 / 3 cửa sổ / khoá 1s)", status:"done" },
+      { id:"P2-4",  ph:3, lb:"Decoder (0.7 / 3 cửa sổ / khoá 1s)", status:"doing" },
       { id:"P2-5",  ph:3, lb:"UI chế độ Dịch",                   status:"done" },
       { id:"P2-6",  ph:5, lb:"Thay model thật + đo độ trễ",      status:"todo", needs:["m3"] },
       { id:"P2-7",  ph:5, lb:"Service worker cache (offline)",   status:"todo" }
@@ -170,7 +170,7 @@ const STATUS = {
       { id:"P3-6",  ph:4, lb:"Layout Android (nếu kịp)",         status:"todo" }
     ]},
 
-    { id:"P4", name:"Hùng", role:"Chế độ Học", tasks:[
+    { id:"P4", name:"Tài", role:"Chế độ Học", tasks:[
       { id:"P4-1",  ph:1, lb:"BE vocabulary + seed 12 ký hiệu",  status:"todo" },
       { id:"P4-2",  ph:2, lb:"FE danh sách từ vựng",             status:"todo", needs:["shell"] },
       { id:"P4-3",  ph:2, lb:"FE luyện tập (chấm điểm, mock)",   status:"todo", needs:["shell","onnxDummy"] },
