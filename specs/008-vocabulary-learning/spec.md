@@ -102,7 +102,9 @@ Sáu hạng mục dưới đây **chưa tồn tại** trong repo và mọi phầ
 - **FR-008-11** — Hệ thống PHẢI ghi landmark trong đúng 3 giây, hiển thị chỉ báo đang ghi.
 - **FR-008-12** — Kết thúc ghi, hệ thống PHẢI chạy suy luận **một lần** trên cửa sổ 60 khung vừa ghi và lấy xác suất mà model gán cho **nhãn đang luyện** (không phải nhãn top-1), tra theo `labelIndex` của ký hiệu.
 
-  > Worker đã áp softmax trước khi postMessage. Trường `logits` trong `WorkerOutMessage` chứa **xác suất**, không phải logit thô — tên trường gây hiểu nhầm. KHÔNG áp softmax lần hai. Hook `useVslWorker` hiện **không** expose mảng này (chỉ `topLabel` và `confidence`), nên PHẢI mở rộng hook để trả về cả vector xác suất.
+  > **Trạng thái sau khi FR-008-P07 đã làm xong.** Model trả logit thô (`vsl_classifier_v2.py` kết thúc bằng `return logits`, không có softmax trong graph). Worker áp softmax **đúng một lần** rồi gửi ra trường `probs` của `WorkerOutMessage`, và `useVslWorker` đã expose `probs: Float32Array | null`. Nơi tiêu thụ chỉ việc đọc `probs[labelIndex]` — KHÔNG áp softmax lần nữa.
+  >
+  > *(Bản đầu của spec ghi trường này tên `logits` và nói nó "chứa xác suất". Đúng với mã cũ, nhưng gây hiểu nhầm; FR-008-P07 đã đổi tên thành `probs` cho khớp nội dung.)*
 - **FR-008-13** — Điểm PHẢI bằng xác suất của nhãn đúng nhân 100, làm tròn về số nguyên.
 - **FR-008-14** — Hệ thống PHẢI phân loại: **≥ 70 Đạt** · **40–69 Gần đúng** · **< 40 Chưa đúng**.
 - **FR-008-15** — Khi nhãn top-1 là `idle`, hệ thống PHẢI hiển thị "Chưa phát hiện được ký hiệu nào" thay cho điểm 0, và KHÔNG ghi lượt này về backend.
@@ -131,9 +133,11 @@ Sáu hạng mục dưới đây **chưa tồn tại** trong repo và mọi phầ
 - **FR-008-25** — Khi người dùng từ chối quyền webcam, hệ thống PHẢI hiển thị hướng dẫn bật lại quyền và KHÔNG treo ở màn đếm ngược.
 - **FR-008-26** — Khi trong 3 giây ghi không có khung nào thấy tay, hệ thống PHẢI báo "Không thấy tay trong khung hình" và KHÔNG gửi lượt về backend.
 - **FR-008-27** — Khi `POST /api/practice/attempts` thất bại, hệ thống PHẢI vẫn hiển thị điểm cho người học và báo rõ "Chưa lưu được tiến độ".
-- **FR-008-28** — Backend PHẢI từ chối `score` ngoài khoảng 0…100 bằng HTTP 400 theo `ErrorResponse` đang dùng.
+- **FR-008-28** — Backend PHẢI từ chối `score` ngoài khoảng 0…100 bằng HTTP 400 theo khuôn `ApiErrorResponse`.
+
+  > **Đính chính.** Bản đầu của spec này ghi khuôn lỗi là `com.vsl.auth.dto.ErrorResponse`. Sai. `GlobalExceptionHandler` trả `com.vsl.common.api.ApiErrorResponse` (`{code, message, correlationId, details}`) ở mọi nhánh, và các module collection / modelregistry / quality đều ném `ApiException`. Module mới phải theo `ApiException` cho nhất quán.
 - **FR-008-29** — Backend PHẢI lấy danh tính người học từ JWT. Nếu request body chứa `userId`, backend PHẢI bỏ qua trường đó.
-- **FR-008-30** — Backend PHẢI trả 404 khi `signCode` không tồn tại, và KHÔNG tự tạo bản ghi ký hiệu mới.
+- **FR-008-30** — Backend PHẢI trả 404 khi `signCode` không tồn tại (ném `ApiException`, xem đính chính ở FR-008-28), và KHÔNG tự tạo bản ghi ký hiệu mới.
 - **FR-008-31** — Backend PHẢI tự tính lại verdict từ `score` theo ngưỡng ở FR-008-14, KHÔNG tin verdict do client gửi.
 - **FR-008-32** — Khi người dùng chưa đăng nhập gọi `/api/practice/*`, hệ thống PHẢI trả 401 theo `RestAuthenticationEntryPoint` sẵn có.
 
