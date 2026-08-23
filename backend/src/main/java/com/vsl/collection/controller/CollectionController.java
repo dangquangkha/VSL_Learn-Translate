@@ -54,8 +54,12 @@ public class CollectionController {
 
     // FR-C04: Register clip metadata after direct R2 upload succeeds
     @PostMapping("/clips")
-    public ResponseEntity<ClipResponse> registerClip(@RequestBody ClipMetadataRequest request) {
-        ClipResponse response = collectionService.recordClipMetadata(request);
+    public ResponseEntity<ClipResponse> registerClip(
+            @RequestBody ClipMetadataRequest request,
+            @RequestHeader(value = "X-Participant-Capability", required = false)
+            String participantCapability) {
+        ClipResponse response = collectionService.recordClipMetadata(
+                request, participantCapability);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

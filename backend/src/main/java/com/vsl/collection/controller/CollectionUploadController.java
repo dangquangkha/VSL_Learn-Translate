@@ -19,8 +19,12 @@ public class CollectionUploadController {
     }
 
     @PostMapping("/api/collection/clips/upload-url")
-    public ResponseEntity<UploadUrlResponse> getUploadUrl(@RequestBody UploadUrlRequest request) {
-        UploadUrlResponse response = r2StorageService.generatePresignedUploadUrl(request);
+    public ResponseEntity<UploadUrlResponse> getUploadUrl(
+            @RequestBody UploadUrlRequest request,
+            @RequestHeader(value = "X-Participant-Capability", required = false)
+            String participantCapability) {
+        UploadUrlResponse response = r2StorageService.generatePresignedUploadUrl(
+                request, participantCapability);
         return ResponseEntity.ok(response);
     }
 

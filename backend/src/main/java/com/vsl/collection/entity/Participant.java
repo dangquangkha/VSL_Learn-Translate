@@ -18,6 +18,9 @@ public class Participant {
     @Column(name = "user_id")
     private Long userId;
 
+    @Column(name = "upload_capability_hash", length = 64)
+    private String uploadCapabilityHash;
+
     private Integer age;
 
     @Column(length = 32)
@@ -59,6 +62,10 @@ public class Participant {
     public void setParticipantCode(String participantCode) { this.participantCode = participantCode; }
     public Long getUserId() { return userId; }
     public void setUserId(Long userId) { this.userId = userId; }
+    public String getUploadCapabilityHash() { return uploadCapabilityHash; }
+    public void setUploadCapabilityHash(String uploadCapabilityHash) {
+        this.uploadCapabilityHash = uploadCapabilityHash;
+    }
     public Integer getAge() { return age; }
     public void setAge(Integer age) { this.age = age; }
     public String getGender() { return gender; }

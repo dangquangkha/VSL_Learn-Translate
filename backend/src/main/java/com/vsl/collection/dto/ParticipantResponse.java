@@ -7,6 +7,7 @@ public class ParticipantResponse {
     private Long id;
     private String participantCode;
     private Long userId;
+    private String participantCapability;
     private Integer age;
     private String gender;
     private String deafStatus;
@@ -30,9 +31,16 @@ public class ParticipantResponse {
         return r;
     }
 
+    public static ParticipantResponse createdFromEntity(Participant participant, String capability) {
+        ParticipantResponse response = fromEntity(participant);
+        response.participantCapability = capability;
+        return response;
+    }
+
     public Long getId() { return id; }
     public String getParticipantCode() { return participantCode; }
     public Long getUserId() { return userId; }
+    public String getParticipantCapability() { return participantCapability; }
     public Integer getAge() { return age; }
     public String getGender() { return gender; }
     public String getDeafStatus() { return deafStatus; }

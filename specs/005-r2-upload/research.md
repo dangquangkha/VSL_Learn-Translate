@@ -17,10 +17,10 @@
 
 ---
 
-### 2. S3 Signature & Content-Type Binding
+### 2. S3 Signature, Content-Type & Write-Once Binding
 
-- **Decision**: Bind `contentType` (`video/webm` or `application/octet-stream`) explicitly in `PutObjectRequest.builder().contentType(fileType).build()`.
-- **Rationale**: Mandated by `FR-002` clarification. If the client attempts to upload a different MIME type or omit the `Content-Type` HTTP header during `PUT`, Cloudflare R2 rejects the request with HTTP 403 SignatureMismatch.
+- **Decision**: Bind `contentType` and custom `If-None-Match: *` explicitly in `PutObjectRequest`; return both as required client headers.
+- **Rationale**: Exact content type preserves the original contract. Cloudflare R2 supports conditional PutObject, and `If-None-Match: *` prevents reuse of a still-valid presigned URL from overwriting accepted bytes. Local AWS SDK signing test verifies both headers are signed; live R2 CORS/E2E remains deployment evidence.
 
 ---
 

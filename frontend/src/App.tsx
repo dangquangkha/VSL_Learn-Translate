@@ -14,6 +14,7 @@ const TranslatePage = lazy(() => import('./pages/TranslatePage'))
 const LearnPage     = lazy(() => import('./pages/LearnPage'))
 const RecorderPage  = lazy(() => import('./pages/RecorderPage'))
 const AdminPage     = lazy(() => import('./pages/AdminPage'))
+const TransparencyPage = lazy(() => import('./pages/TransparencyPage'))
 
 function PageLoader() {
   return (
@@ -41,6 +42,7 @@ export default function App() {
             <Route path="/login"     element={<LoginPage />} />
             <Route path="/register"  element={<RegisterPage />} />
             <Route path="/translate" element={<TranslatePage />} />
+            <Route path="/transparency" element={<TransparencyPage />} />
 
             {/* Protected routes — cần đăng nhập */}
             <Route

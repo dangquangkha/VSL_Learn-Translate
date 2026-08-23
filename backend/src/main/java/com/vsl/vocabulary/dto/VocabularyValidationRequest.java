@@ -1,0 +1,12 @@
+package com.vsl.vocabulary.dto;
+
+import java.util.List;
+
+public record VocabularyValidationRequest(
+        String mutationType,
+        String dictionarySource,
+        List<Long> signIds,
+        List<Long> signIdSequence,
+        String verifiedBy
+) {
+}
