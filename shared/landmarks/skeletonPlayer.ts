@@ -62,6 +62,45 @@ export interface SkeletonPlayerOptions {
   frames: FrameSample[];
   /** Lat guong cho khop khung webcam truc tiep (mac dinh true). */
   mirror?: boolean;
+  /** Hệ số tốc độ phát. 1 = thời gian thực, 0.5 = chậm một nửa. Mặc định 1. */
+  speed?: number;
+}
+
+/**
+ * Tính chỉ số khung tại thời điểm trôi qua, áp dụng hệ số tốc độ.
+ * Hàm thuần (pure function) để dễ test mà không cần canvas thật.
+ *
+ * @param frames Mảng khung hình với timestampSec
+ * @param elapsedSec Thời gian trôi qua (giây)
+ * @param speed Hệ số tốc độ (1 = thời gian thực). Nếu <= 0 hoặc không hữu hạn thì coi như 1.
+ * @returns Chỉ số khung (0 <= idx < frames.length)
+ */
+export function chiSoKhungTaiThoiDiem(
+  frames: FrameSample[],
+  elapsedSec: number,
+  speed: number,
+): number {
+  if (frames.length === 0) return 0;
+
+  // Xử lý speed không hợp lệ
+  const validSpeed =
+    typeof speed === "number" && speed > 0 && Number.isFinite(speed)
+      ? speed
+      : 1;
+
+  // Chia thời gian trôi cho speed
+  const actualElapsed = elapsedSec / validSpeed;
+  const thoiLuong = frames[frames.length - 1]!.timestampSec || 0.001;
+  const troiQua = actualElapsed % thoiLuong;
+
+  // Tìm khung gần nhất theo timestamp thực
+  let idx = 0;
+  for (let i = 0; i < frames.length; i++) {
+    if (frames[i]!.timestampSec <= troiQua) idx = i;
+    else break;
+  }
+
+  return idx;
 }
 
 /**
@@ -69,29 +108,24 @@ export interface SkeletonPlayerOptions {
  * Tra ve handle de dung lai.
  */
 export function playSkeleton(options: SkeletonPlayerOptions): SkeletonPlayerHandle {
-  const { canvas, frames, mirror = true } = options;
+  const { canvas, frames, mirror = true, speed = 1 } = options;
   const ctx = canvas.getContext("2d");
 
   if (!ctx || frames.length === 0) {
     return { stop: () => {} };
   }
 
-  const thoiLuong = frames[frames.length - 1]!.timestampSec || 0.001;
   const batDau = performance.now();
   let rafId: number | null = null;
 
   const tick = (): void => {
     rafId = requestAnimationFrame(tick);
 
-    // Vi tri trong clip, lap lai khi het
-    const troiQua = ((performance.now() - batDau) / 1000) % thoiLuong;
+    // Thời gian trôi qua (giây)
+    const elapsedSec = (performance.now() - batDau) / 1000;
 
-    // Tim khung gan nhat theo timestamp that (khong gia dinh fps co dinh)
-    let idx = 0;
-    for (let i = 0; i < frames.length; i++) {
-      if (frames[i]!.timestampSec <= troiQua) idx = i;
-      else break;
-    }
+    // Tìm chỉ số khung
+    const idx = chiSoKhungTaiThoiDiem(frames, elapsedSec, speed);
 
     veKhung(ctx, canvas, frames[idx]!, mirror);
   };
