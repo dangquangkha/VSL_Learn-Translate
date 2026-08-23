@@ -23,9 +23,14 @@
     /* Path aliases */
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@shared/*": ["../shared/*"],
+      // shared/landmarks/ nằm ngoài frontend/ nên TS tra node_modules theo vị
+      // trí file đó và không thấy gói cài trong frontend/node_modules. Ánh xạ
+      // tường minh — cùng cách tools/recorder-lite/tsconfig.json đang làm.
+      "@mediapipe/tasks-vision": ["node_modules/@mediapipe/tasks-vision"]
     }
   },
-  "include": ["src"],
+  "include": ["src", "../shared/landmarks"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }
