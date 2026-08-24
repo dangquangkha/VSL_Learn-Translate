@@ -4,7 +4,7 @@ import com.vsl.common.api.ApiException;
 import com.vsl.learning.dto.PracticeAttemptRequest;
 import com.vsl.learning.dto.PracticeAttemptResponse;
 import com.vsl.learning.entity.PracticeAttempt;
-import com.vsl.learning.entity.Sign;
+import com.vsl.vocabulary.entity.Sign;
 import com.vsl.learning.entity.UserSignProgress;
 import com.vsl.learning.entity.UserSignProgressId;
 import com.vsl.learning.entity.Verdict;

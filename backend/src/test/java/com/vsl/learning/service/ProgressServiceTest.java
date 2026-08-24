@@ -2,7 +2,7 @@ package com.vsl.learning.service;
 
 import com.vsl.learning.dto.ProgressResponse;
 import com.vsl.learning.entity.PracticeAttempt;
-import com.vsl.learning.entity.Sign;
+import com.vsl.vocabulary.entity.Sign;
 import com.vsl.learning.entity.UserSignProgress;
 import com.vsl.learning.entity.Verdict;
 import com.vsl.learning.repository.PracticeAttemptRepository;

@@ -40,6 +40,17 @@ public class Sign {
 
     public Sign() {}
 
+    /**
+     * Dựng tối thiểu chỉ với id + code, dùng cho test và cho module learning tra
+     * `code` -> id nội bộ. Ánh xạ JPA thật luôn đi qua constructor rỗng ở trên.
+     */
+    public static Sign of(Long id, String code) {
+        Sign sign = new Sign();
+        sign.id = id;
+        sign.code = code;
+        return sign;
+    }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
