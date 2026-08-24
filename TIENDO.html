@@ -126,7 +126,7 @@
 <script>
 /* === BEGIN STATUS DATA ====================================================== */
 const STATUS = {
-  updated:   "2026-08-24 00:56 ICT — lane P4 chuyển từ Hùng sang Tài, bắt đầu spec 008 chế độ Học. Phát hiện frontend và ai_pipeline chạy hai hợp đồng ONNX khác nhau: worker dựng 1 tensor [1,32,55,3] trong khi hợp đồng thật là 3 tensor [1,60,75,4]+[1,60,3]+[1,60]; frontend/public/models/ chưa từng có file .onnx nào. P2-2 và P2-4 về doing vì đường suy luận client chưa chạy thật lần nào — cần Khải biết.",
+  updated:   "2026-08-24 16:40 ICT — spec 008 chế độ Học xong đợt 1–3: BE từ vựng + learning, FE danh sách/chi tiết/luyện tập/tiến độ, 4 route đã đăng ký. Ba bộ test xanh: BE 153, FE 88, Python 41. P2-2 và P2-4 trở lại done vì hợp đồng ONNX 3 tensor đã vá và onnxContract nay đọc thẳng hằng số từ ai_pipeline. P4-6 ở doing: nối /api/model/active xong nhưng số đo thật còn chờ mốc m3. Còn nợ: AC-17 (chưa có test nạp ONNX thật để suy luận) và model mới train 4/10 lớp nên điểm luyện của 6 ký hiệu còn lại chưa có nghĩa.",
   updatedBy: "P1 (Tài)",
 
   /* Mốc đồng bộ cả nhóm — sửa tay: "todo" | "done" */
@@ -153,9 +153,9 @@ const STATUS = {
 
     { id:"P2", name:"Khải", role:"Shell + chế độ Dịch", tasks:[
       { id:"P2-1",  ph:1, lb:"FE shell (Vite+React+TS, router, API client, JWT)", status:"done", gate:"shell" },
-      { id:"P2-2",  ph:2, lb:"Web Worker + nạp ONNX",            status:"doing", needs:["onnxDummy"] },
+      { id:"P2-2",  ph:2, lb:"Web Worker + nạp ONNX",            status:"done", needs:["onnxDummy"] },
       { id:"P2-3",  ph:2, lb:"Ring buffer 2s + sliding window",  status:"done", needs:["useLandmarks"] },
-      { id:"P2-4",  ph:3, lb:"Decoder (0.7 / 3 cửa sổ / khoá 1s)", status:"doing" },
+      { id:"P2-4",  ph:3, lb:"Decoder (0.7 / 3 cửa sổ / khoá 1s)", status:"done" },
       { id:"P2-5",  ph:3, lb:"UI chế độ Dịch",                   status:"done" },
       { id:"P2-6",  ph:5, lb:"Thay model thật + đo độ trễ",      status:"todo", needs:["m3"] },
       { id:"P2-7",  ph:5, lb:"Service worker cache (offline)",   status:"todo" }
@@ -171,12 +171,12 @@ const STATUS = {
     ]},
 
     { id:"P4", name:"Tài", role:"Chế độ Học", tasks:[
-      { id:"P4-1",  ph:1, lb:"BE vocabulary + seed 12 ký hiệu",  status:"todo" },
-      { id:"P4-2",  ph:2, lb:"FE danh sách từ vựng",             status:"todo", needs:["shell"] },
-      { id:"P4-3",  ph:2, lb:"FE luyện tập (chấm điểm, mock)",   status:"todo", needs:["shell","onnxDummy"] },
-      { id:"P4-4",  ph:3, lb:"BE learning (attempts, progress)", status:"todo" },
-      { id:"P4-5",  ph:3, lb:"Leitner + màn tiến độ",            status:"todo" },
-      { id:"P4-6",  ph:5, lb:"Mock -> model thật",               status:"todo", needs:["m3"] }
+      { id:"P4-1",  ph:1, lb:"BE vocabulary + seed 12 ký hiệu",  status:"done" },
+      { id:"P4-2",  ph:2, lb:"FE danh sách từ vựng",             status:"done", needs:["shell"] },
+      { id:"P4-3",  ph:2, lb:"FE luyện tập (chấm điểm, mock)",   status:"done", needs:["shell","onnxDummy"] },
+      { id:"P4-4",  ph:3, lb:"BE learning (attempts, progress)", status:"done" },
+      { id:"P4-5",  ph:3, lb:"Leitner + màn tiến độ",            status:"done" },
+      { id:"P4-6",  ph:5, lb:"Mock -> model thật",               status:"doing", needs:["m3"] }
     ]},
 
     { id:"P5", name:"Đức", role:"Admin + registry/stats", tasks:[
