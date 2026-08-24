@@ -15,6 +15,9 @@ const LearnPage     = lazy(() => import('./pages/LearnPage'))
 const RecorderPage  = lazy(() => import('./pages/RecorderPage'))
 const AdminPage     = lazy(() => import('./pages/AdminPage'))
 const TransparencyPage = lazy(() => import('./pages/TransparencyPage'))
+const SignDetailPage   = lazy(() => import('./pages/SignDetailPage'))
+const PracticePage     = lazy(() => import('./pages/PracticePage'))
+const ProgressPage     = lazy(() => import('./pages/ProgressPage'))
 
 function PageLoader() {
   return (
@@ -44,15 +47,31 @@ export default function App() {
             <Route path="/translate" element={<TranslatePage />} />
             <Route path="/transparency" element={<TransparencyPage />} />
 
-            {/* Protected routes — cần đăng nhập */}
+            {/* Chế độ Học — `/learn` và `/learn/:code` CÔNG KHAI (FR-008-04):
+                khách chưa đăng nhập vẫn xem được từ vựng, chỉ không thấy tiến độ. */}
+            <Route path="/learn" element={<LearnPage />} />
+
+            {/* PHẢI đứng TRƯỚC `/learn/:code`: nếu để sau, "progress" bị khớp
+                như một mã ký hiệu và người dùng rơi vào trang chi tiết. */}
             <Route
-              path="/learn"
+              path="/learn/progress"
               element={
                 <ProtectedRoute>
-                  <LearnPage />
+                  <ProgressPage />
                 </ProtectedRoute>
               }
             />
+            <Route path="/learn/:code" element={<SignDetailPage />} />
+            <Route
+              path="/learn/:code/practice"
+              element={
+                <ProtectedRoute>
+                  <PracticePage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Protected routes — cần đăng nhập */}
             <Route
               path="/recorder"
               element={
