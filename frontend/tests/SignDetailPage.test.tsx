@@ -113,4 +113,25 @@ describe('SignDetailPage', () => {
     expect(screen.getByText(/Chưa có video mẫu/)).toBeTruthy()
     expect(landmarks.playSkeleton).not.toHaveBeenCalled()
   })
+
+  it('có lối vào màn luyện tập ứng với mã ký hiệu đang xem', async () => {
+    vi.mocked(learningService.getSignDetail).mockResolvedValue({
+      code: 'chao',
+      labelIndex: 1,
+      displayNameVi: 'Chào',
+      topic: 'Chào hỏi',
+      descriptionVi: null,
+      referenceClipPath: null,
+      dictionarySource: 'QIPEDC',
+    })
+
+    render(
+      <MemoryRouter>
+        <SignDetailPage />
+      </MemoryRouter>,
+    )
+
+    const nut = await screen.findByRole('link', { name: /Luyện tập/i })
+    expect(nut.getAttribute('href')).toBe('/learn/chao/practice')
+  })
 })

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { AppShell } from '../components/layout/AppShell'
 import { Button } from '../components/ui/Button'
 import { Spinner } from '../components/ui/Spinner'
@@ -134,6 +134,24 @@ export default function SignDetailPage() {
         <p style={{ color: '#666', fontSize: 14, marginBottom: 24 }}>
           {sign.topic}
         </p>
+
+        {/* Lối vào màn luyện tập. Route này được bọc ProtectedRoute, nên khách
+            chưa đăng nhập bấm vào sẽ được đưa tới /login (spec §2, bảng vai trò). */}
+        <Link
+          to={`/learn/${sign.code}/practice`}
+          style={{
+            display: 'inline-block',
+            marginBottom: 24,
+            padding: '10px 20px',
+            borderRadius: 6,
+            background: '#1a73e8',
+            color: '#fff',
+            fontWeight: 600,
+            textDecoration: 'none',
+          }}
+        >
+          Luyện tập ký hiệu này
+        </Link>
 
         <div style={{ marginBottom: 32 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
