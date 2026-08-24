@@ -1,70 +1,107 @@
-"""Golden Contract Test T-02 cho interface ONNX CŨ — ĐÃ NGỪNG CHẠY.
+"""Golden Contract Test T-02 — interface ONNX 3 tensor.
 
-Test này dùng `VSLClassifierWrapper` và nạp `{"raw_landmarks": ...}`, tức
-interface cũ MỘT tensor `[B, T, 333]`. Interface đó đã bị LOẠI BỎ ở
-`specs/010-p1-foundation/spec.md` §2.1: nó bắt JavaScript tự dựng 333 đặc trưng,
-tức tự tiền xử lý, vi phạm Zero Training/Serving Skew.
+Hiến chương (`.specify/memory/constitution.md` §102–103) và `AGENTS.md` đều
+chốt: sai lệch logits giữa PyTorch và `onnxruntime-web` trên 20 mẫu chuẩn phải
+< 1e-3, vượt ngưỡng là chặn phát hành.
 
-ĐỪNG "sửa cho xanh" bằng cách export lại model 1 tensor — làm vậy là tái lập
-đúng vi phạm vừa gỡ bỏ.
+Phép đo đó bắc qua hai chặng, mỗi chặng một test:
 
-T-02 vẫn là cổng bắt buộc của **P1-10**, nhưng phải viết lại cho interface 3
-tensor (`landmarks` / `mask` / `timestamps`), chạy trên model THẬT với 20 mẫu
-chuẩn, ngưỡng sai lệch < 1e-3.
+  PyTorch  ──chặng 1 (file này)──▶  onnxruntime (Python)
+  PyTorch  ──chặng 2──▶  onnxruntime-web  (frontend/tests/goldenContract.test.ts)
 
-Trong lúc chờ, phép đo tương đương đã có sẵn cho model giả:
-`test_dummy_onnx_v2.py::test_parity_pytorch_vs_onnxruntime` (5 mẫu, hiện đạt
-max|diff| ~ 3.9e-07).
+Cả hai chặng đều đối chiếu với cùng một fixture chứa logits do PyTorch sinh ra,
+nên chúng đo đúng thứ hiến chương yêu cầu chứ không đo lẫn nhau.
+
+Bản trước của file này nhắm interface CŨ một tensor `[B, T, 333]` và đã bị
+`@pytest.mark.skip` từ khi interface đó bị loại bỏ ở `specs/010-p1-foundation`
+§2.1. Nay viết lại cho interface 3 tensor và đã bỏ skip.
+
+LƯU Ý: model hiện tại là model GIẢ (`model_kind = dummy`, trọng số sinh từ
+seed). Test này kiểm HỢP ĐỒNG SỐ HỌC giữa hai runtime, không kiểm độ chính xác
+nhận dạng — cái đó phải chờ model thật ở P1-9. Khi thay file .onnx, chạy lại
+`py -3 -m ai_pipeline.tests.make_golden_fixture` rồi chạy lại test này.
 """
 
+from __future__ import annotations
+
 import json
-import torch
+import pathlib
+
 import numpy as np
 import onnxruntime as ort
 import pytest
-from ai_pipeline.models.vsl_classifier_wrapper import VSLClassifierWrapper
 
-SKIP_REASON = (
-    "Interface ONNX 1 tensor raw_landmarks[B,T,333] da bi loai bo (spec 010 §2.1). "
-    "T-02 phai viet lai cho interface 3 tensor tren model that o P1-10."
-)
+from ai_pipeline.tests.golden_samples import dung_mau
+from ai_pipeline.tests.make_golden_fixture import bam_fnv1a
+
+GOC = pathlib.Path(__file__).resolve().parents[2]
+DUONG_ONNX = GOC / "frontend" / "public" / "models" / "vsl_model.onnx"
+DUONG_FIXTURE = GOC / "ai_pipeline" / "tests" / "fixtures" / "golden_v2.json"
+
+NGUONG = 1e-3
 
 
-# EARS[FR-013, NFR-002, T-02]: Golden Integration Contract Test T-02
-@pytest.mark.skip(reason=SKIP_REASON)
-def test_golden_contract_t02(onnx_model_path: str = "models/vsl_classifier_v1.onnx", fixtures_path: str = "ai_pipeline/tests/fixtures/golden_tensors.json"):
-    pytorch_model = VSLClassifierWrapper()
-    pytorch_model.eval()
+@pytest.fixture(scope="module")
+def fixture_vang() -> dict:
+    if not DUONG_FIXTURE.exists():
+        pytest.fail(
+            f"Thieu {DUONG_FIXTURE}. Chay: py -3 -m ai_pipeline.tests.make_golden_fixture"
+        )
+    return json.loads(DUONG_FIXTURE.read_text(encoding="utf-8"))
 
-    ort_session = ort.InferenceSession(onnx_model_path)
 
-    with open(fixtures_path, "r") as f:
-        fixtures = json.load(f)
+@pytest.fixture(scope="module")
+def phien_onnx() -> ort.InferenceSession:
+    if not DUONG_ONNX.exists():
+        pytest.fail(f"Thieu {DUONG_ONNX}")
+    return ort.InferenceSession(str(DUONG_ONNX))
 
-    max_logit_diff = 0.0
 
-    for sample in fixtures:
-        seq_len = sample["sequence_length"]
-        # Generate deterministic synthetic landmark sample tensor
-        torch.manual_seed(sample["id"])
-        sample_tensor = torch.randn(1, seq_len, 333, dtype=torch.float32)
+# EARS[T-02, P1-10] — chặng 1: PyTorch ↔ onnxruntime (Python)
+def test_logits_khop_giua_pytorch_va_onnxruntime(fixture_vang, phien_onnx):
+    sai_lech_lon_nhat = 0.0
+    mau_te_nhat = -1
 
-        # PyTorch Native Execution
-        with torch.no_grad():
-            pytorch_logits = pytorch_model(sample_tensor).numpy()
+    for ban_ghi in fixture_vang["mau"]:
+        i = ban_ghi["chi_so"]
+        m = dung_mau(i)
 
-        # ONNX Runtime Execution
-        ort_inputs = {"raw_landmarks": sample_tensor.numpy()}
-        ort_logits = ort_session.run(None, ort_inputs)[0]
+        # Chốt trước: đầu vào đúng là đầu vào đã dùng khi dựng fixture. Không có
+        # bước này thì một thay đổi trong bộ sinh mẫu sẽ hiện ra dưới dạng
+        # "hai runtime lệch nhau", dẫn người đọc đi sai hướng hoàn toàn.
+        assert bam_fnv1a(m["landmarks"]) == ban_ghi["bam_landmarks"], (
+            f"Mau {i}: bo sinh mau da doi so voi luc dung fixture. "
+            "Chay lai make_golden_fixture.py."
+        )
 
-        # Calculate maximum absolute logit difference
-        abs_diff = np.max(np.abs(pytorch_logits - ort_logits))
-        if abs_diff > max_logit_diff:
-            max_logit_diff = abs_diff
+        ra = phien_onnx.run(
+            ["logits"],
+            {
+                "landmarks": m["landmarks"],
+                "mask": m["mask"],
+                "timestamps": m["timestamps"],
+            },
+        )[0].ravel()
 
-        assert abs_diff < 1e-3, f"Sample {sample['id']} failed T-02 contract test: diff {abs_diff} >= 1e-3"
+        mong_doi = np.asarray(ban_ghi["logits"], dtype=np.float64)
+        lech = float(np.max(np.abs(ra.astype(np.float64) - mong_doi)))
+        if lech > sai_lech_lon_nhat:
+            sai_lech_lon_nhat = lech
+            mau_te_nhat = i
 
-    print(f"Golden Integration Contract Test T-02 PASSED. Max logit diff: {max_logit_diff:.6f} (< 1e-3)")
+    assert sai_lech_lon_nhat < NGUONG, (
+        f"Sai lech logits {sai_lech_lon_nhat:.3e} >= nguong {NGUONG:.0e} "
+        f"(te nhat o mau {mau_te_nhat}). Day la dieu kien chan phat hanh."
+    )
 
-if __name__ == "__main__":
-    test_golden_contract_t02()
+
+def test_fixture_khop_voi_file_onnx_dang_dung(fixture_vang):
+    """Fixture cũ đi với model mới là bẫy im lặng — chặn ngay từ đầu."""
+    import onnx
+
+    meta = {p.key: p.value for p in onnx.load(str(DUONG_ONNX)).metadata_props}
+    assert int(meta["weight_seed"]) == fixture_vang["weight_seed"], (
+        "weight_seed cua file .onnx khac fixture. Chay lai: "
+        "py -3 -m ai_pipeline.tests.make_golden_fixture"
+    )
+    assert meta.get("interface_version") == fixture_vang["interface_version"]

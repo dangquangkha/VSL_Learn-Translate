@@ -126,7 +126,7 @@
 <script>
 /* === BEGIN STATUS DATA ====================================================== */
 const STATUS = {
-  updated:   "2026-08-24 16:40 ICT — spec 008 chế độ Học xong đợt 1–3: BE từ vựng + learning, FE danh sách/chi tiết/luyện tập/tiến độ, 4 route đã đăng ký. Ba bộ test xanh: BE 153, FE 88, Python 41. P2-2 và P2-4 trở lại done vì hợp đồng ONNX 3 tensor đã vá và onnxContract nay đọc thẳng hằng số từ ai_pipeline. P4-6 ở doing: nối /api/model/active xong nhưng số đo thật còn chờ mốc m3. Còn nợ: AC-17 (chưa có test nạp ONNX thật để suy luận) và model mới train 4/10 lớp nên điểm luyện của 6 ký hiệu còn lại chưa có nghĩa.",
+  updated:   "2026-08-24 19:45 ICT — Golden Contract Test T-02 đã sống. Lần đầu đường suy luận phía trình duyệt được chạy thật: onnxruntime-web nạp đúng file .onnx ứng dụng phục vụ, chạy 20 mẫu chuẩn, sai lệch logits so với PyTorch = 7,45e-7 (ngưỡng 1e-3). Hai test P1-10 từng bị skip nay đã viết lại cho interface 3 tensor và đang gác cổng. Python 46 xanh 0 skip, FE 92, BE 153. P1-10 vẫn ở doing vì mới chạy trên model GIẢ — bộ khung xong, chờ model thật ở P1-9 thì chỉ cần sinh lại fixture. Lỗ hổng còn lại: vslWorker KHÔNG xác minh label_hash của model, chỉ trả về hash của chính client — lệch bộ nhãn sẽ không ai phát hiện (lane P2).",
   updatedBy: "P1 (Tài)",
 
   /* Mốc đồng bộ cả nhóm — sửa tay: "todo" | "done" */
@@ -147,7 +147,7 @@ const STATUS = {
       { id:"P1-7",  ph:3, lb:"Train lần 1 + đánh giá",           status:"doing", needs:["m1"] },
       { id:"P1-8",  ph:4, lb:"Train lần 2 (data đầy đủ)",        status:"todo", needs:["m2"] },
       { id:"P1-9",  ph:4, lb:"Export ONNX thật + int8",          status:"todo" },
-      { id:"P1-10", ph:4, lb:"GOLDEN TEST (< 1e-3)",             status:"todo" },
+      { id:"P1-10", ph:4, lb:"GOLDEN TEST (< 1e-3)",             status:"doing" },
       { id:"P1-11", ph:5, lb:"Đánh giá accuracy theo người",     status:"todo" }
     ]},
 
