@@ -1,10 +1,25 @@
 import { render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import LearnPage from '../src/pages/LearnPage'
 import * as learningService from '../src/services/learningService'
 import * as authHook from '../src/hooks/useAuth'
 
-vi.mock('../src/services/learningService')
+// Chi gia lap cac ham goi mang. `trangThaiCuaKyHieu` la ham THUAN va chinh la
+// logic AC-02 dang kiem (bac Leitner -> nhan "Bậc N/5"), nen phai dung ban that:
+// automock ca module se khien no tra undefined va lam vo render trong im lang.
+vi.mock('../src/services/learningService', async () => {
+  const that = await vi.importActual<typeof import('../src/services/learningService')>(
+    '../src/services/learningService',
+  )
+  return {
+    ...that,
+    getSigns: vi.fn(),
+    getSignDetail: vi.fn(),
+    getProgress: vi.fn(),
+    postAttempt: vi.fn(),
+  }
+})
 vi.mock('../src/hooks/useAuth')
 
 describe('LearnPage', () => {
@@ -56,24 +71,24 @@ describe('LearnPage', () => {
 
     vi.mocked(learningService.getSigns).mockResolvedValue(topicData)
 
-    render(<LearnPage />)
+    render(<MemoryRouter><LearnPage /></MemoryRouter>)
 
     await waitFor(() => {
-      expect(screen.getByText('Chào hỏi')).toBeInTheDocument()
-      expect(screen.getByText('Gia đình')).toBeInTheDocument()
-      expect(screen.getByText('Cảm xúc')).toBeInTheDocument()
-      expect(screen.getByText('Con người & nơi chốn')).toBeInTheDocument()
+      expect(screen.getByText('Chào hỏi')).toBeTruthy()
+      expect(screen.getByText('Gia đình')).toBeTruthy()
+      expect(screen.getByText('Cảm xúc')).toBeTruthy()
+      expect(screen.getByText('Con người & nơi chốn')).toBeTruthy()
     })
 
-    expect(screen.getByText('Chào')).toBeInTheDocument()
-    expect(screen.getByText('Bố')).toBeInTheDocument()
+    expect(screen.getByText('Chào')).toBeTruthy()
+    expect(screen.getByText('Bố')).toBeTruthy()
     expect(learningService.getProgress).not.toHaveBeenCalled()
   })
 
   it('AC-02: người dùng đã đăng nhập thấy badge "Bậc 3/5"', async () => {
     vi.mocked(authHook.useAuth).mockReturnValue({
       isAuthenticated: true,
-      user: { id: 1, email: 'test@example.com', displayName: 'Test', role: 'USER' } as any,
+      user: { id: 1, email: 'test@example.com', displayName: 'Test', role: 'USER' },
       login: vi.fn(),
       register: vi.fn(),
       logout: vi.fn(),
@@ -104,10 +119,10 @@ describe('LearnPage', () => {
       recentAttempts: [],
     })
 
-    render(<LearnPage />)
+    render(<MemoryRouter><LearnPage /></MemoryRouter>)
 
     await waitFor(() => {
-      expect(screen.getByText('Bậc 3/5')).toBeInTheDocument()
+      expect(screen.getByText('Bậc 3/5')).toBeTruthy()
     })
   })
 })

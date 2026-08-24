@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '../components/layout/AppShell'
-import { Badge, Spinner } from '../components/ui'
+import { Badge } from '../components/ui/Badge'
+import { Spinner } from '../components/ui/Spinner'
 import { useAuth } from '../hooks/useAuth'
 import {
   getSigns,

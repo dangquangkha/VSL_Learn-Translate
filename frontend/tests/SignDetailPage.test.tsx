@@ -1,11 +1,14 @@
 import { render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SignDetailPage from '../src/pages/SignDetailPage'
 import * as learningService from '../src/services/learningService'
+import * as authHook from '../src/hooks/useAuth'
 import * as landmarks from '@shared/landmarks'
 
 vi.mock('../src/services/learningService')
+vi.mock('../src/hooks/useAuth')
 vi.mock('@shared/landmarks')
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual('react-router-dom')
@@ -18,6 +21,13 @@ vi.mock('react-router-dom', async () => {
 describe('SignDetailPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(authHook.useAuth).mockReturnValue({
+      isAuthenticated: true,
+      user: { id: 1, email: 'hoc@vsl.test', displayName: 'Người học', role: 'USER' },
+      login: vi.fn(),
+      register: vi.fn(),
+      logout: vi.fn(),
+    })
   })
 
   it('AC-03: phát lặp video mẫu, nút 0,5× gọi playSkeleton với speed 0.5', async () => {
@@ -38,20 +48,39 @@ describe('SignDetailPage', () => {
     })
 
     vi.mocked(landmarks.readVslmFile).mockReturnValue({
-      header: { sign_code: 'chao' } as any,
+      header: {
+        format: 'vslm',
+        version: 1,
+        participant_code: 'P01',
+        sign_code: 'chao',
+        label_index: 1,
+        frame_count: 1,
+        point_layout: [
+          ['pose', 33],
+          ['left_hand', 21],
+          ['right_hand', 21],
+        ],
+        values_per_point: 4,
+        duration_ms: 40,
+        fps_avg: 25,
+        video_width: 640,
+        video_height: 480,
+        recorded_at: '2026-08-01T00:00:00Z',
+        recorder_version: 'test',
+      },
       frames: mockFrames,
     })
 
-    vi.mocked(landmarks.playSkeleton).mockReturnValue({ stop: mockStop } as any)
+    vi.mocked(landmarks.playSkeleton).mockReturnValue({ stop: mockStop })
 
     global.fetch = vi.fn().mockResolvedValue({
       arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)),
     })
 
-    render(<SignDetailPage />)
+    render(<MemoryRouter><SignDetailPage /></MemoryRouter>)
 
     await waitFor(() => {
-      expect(screen.getByText('Chào')).toBeInTheDocument()
+      expect(screen.getByText('Chào')).toBeTruthy()
     })
 
     const speedBtn = screen.getByRole('button', { name: '0,5×' })
@@ -75,13 +104,13 @@ describe('SignDetailPage', () => {
       dictionarySource: 'QIPEDC',
     })
 
-    render(<SignDetailPage />)
+    render(<MemoryRouter><SignDetailPage /></MemoryRouter>)
 
     await waitFor(() => {
-      expect(screen.getByText('Thêm')).toBeInTheDocument()
+      expect(screen.getByText('Thêm')).toBeTruthy()
     })
 
-    expect(screen.getByText(/Chưa có video mẫu/)).toBeInTheDocument()
+    expect(screen.getByText(/Chưa có video mẫu/)).toBeTruthy()
     expect(landmarks.playSkeleton).not.toHaveBeenCalled()
   })
 })

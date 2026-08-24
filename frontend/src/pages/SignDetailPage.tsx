@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { AppShell } from '../components/layout/AppShell'
-import { Button, Spinner } from '../components/ui'
+import { Button } from '../components/ui/Button'
+import { Spinner } from '../components/ui/Spinner'
 import { getSignDetail, type SignDetail } from '../services/learningService'
 import { playSkeleton, readVslmFile } from '@shared/landmarks'
 
@@ -14,46 +15,71 @@ function SkeletonCanvas({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const playerHandleRef = useRef<{ stop: () => void } | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [dangTai, setDangTai] = useState(true)
+  const [loi, setLoi] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!canvasRef.current) return
+    // Canvas PHAI luon co mat trong cay DOM. Neu an no sau co `dangTai` thi
+    // canvasRef.current la null, effect thoat ngay o dong duoi va khong bao gio
+    // tat co tai -> khung xuong khong bao gio phat. Xem AC-03.
+    const canvas = canvasRef.current
+    if (!canvas) return
 
-    const load = async () => {
+    let daHuy = false
+    const tai = async () => {
       try {
-        setLoading(true)
+        setDangTai(true)
+        setLoi(null)
         const response = await fetch(filePath)
         const buffer = await response.arrayBuffer()
         const doc = readVslmFile(buffer)
-
+        if (daHuy) return
         playerHandleRef.current?.stop()
         playerHandleRef.current = playSkeleton({
-          canvas: canvasRef.current!,
+          canvas,
           frames: doc.frames,
           speed,
           mirror: false,
         })
+      } catch {
+        if (!daHuy) setLoi('Không đọc được video mẫu')
       } finally {
-        setLoading(false)
+        if (!daHuy) setDangTai(false)
       }
     }
 
-    load()
+    tai()
 
     return () => {
+      daHuy = true
       playerHandleRef.current?.stop()
     }
   }, [filePath, speed])
 
-  if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 240 }}>
-        <Spinner />
-      </div>
-    )
-  }
-
-  return <canvas ref={canvasRef} width={600} height={450} style={{ display: 'block' }} />
+  return (
+    <div style={{ position: 'relative', width: 600, maxWidth: '100%' }}>
+      <canvas
+        ref={canvasRef}
+        width={600}
+        height={450}
+        style={{ display: 'block', width: '100%' }}
+      />
+      {dangTai && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <Spinner />
+        </div>
+      )}
+      {loi && <p style={{ color: '#b00020', margin: '8px 0 0' }}>{loi}</p>}
+    </div>
+  )
 }
 
 export default function SignDetailPage() {

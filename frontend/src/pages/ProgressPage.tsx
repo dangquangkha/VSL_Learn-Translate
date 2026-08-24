@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AppShell } from '../components/layout/AppShell'
-import { Spinner } from '../components/ui'
+import { Spinner } from '../components/ui/Spinner'
 import { getProgress, type SignProgress, type RecentAttempt } from '../services/learningService'
 
 export default function ProgressPage() {
