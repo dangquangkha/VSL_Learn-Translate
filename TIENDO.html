@@ -126,7 +126,7 @@
 <script>
 /* === BEGIN STATUS DATA ====================================================== */
 const STATUS = {
-  updated:   "2026-08-23 22:44 ICT — merge PR #13 (P5-1..P5-6) và PR #14 (P1-5, P1-6) vào main. Dataset builder + train.py xong. Train thử 4-6 lớp chia theo NGƯỜI: test=P02 acc 0,797 / test=P05 acc 0,537 — còn overfit theo người, chờ đủ dữ liệu đợt 1 (m1) mới chốt P1-7. 111 BE + 21 FE + 41 py test xanh trên main.",
+  updated:   "2026-08-24 19:45 ICT — Golden Contract Test T-02 đã sống. Lần đầu đường suy luận phía trình duyệt được chạy thật: onnxruntime-web nạp đúng file .onnx ứng dụng phục vụ, chạy 20 mẫu chuẩn, sai lệch logits so với PyTorch = 7,45e-7 (ngưỡng 1e-3). Hai test P1-10 từng bị skip nay đã viết lại cho interface 3 tensor và đang gác cổng. Python 46 xanh 0 skip, FE 92, BE 153. P1-10 vẫn ở doing vì mới chạy trên model GIẢ — bộ khung xong, chờ model thật ở P1-9 thì chỉ cần sinh lại fixture. Lỗ hổng còn lại: vslWorker KHÔNG xác minh label_hash của model, chỉ trả về hash của chính client — lệch bộ nhãn sẽ không ai phát hiện (lane P2).",
   updatedBy: "P1 (Tài)",
 
   /* Mốc đồng bộ cả nhóm — sửa tay: "todo" | "done" */
@@ -147,7 +147,7 @@ const STATUS = {
       { id:"P1-7",  ph:3, lb:"Train lần 1 + đánh giá",           status:"doing", needs:["m1"] },
       { id:"P1-8",  ph:4, lb:"Train lần 2 (data đầy đủ)",        status:"todo", needs:["m2"] },
       { id:"P1-9",  ph:4, lb:"Export ONNX thật + int8",          status:"todo" },
-      { id:"P1-10", ph:4, lb:"GOLDEN TEST (< 1e-3)",             status:"todo" },
+      { id:"P1-10", ph:4, lb:"GOLDEN TEST (< 1e-3)",             status:"doing" },
       { id:"P1-11", ph:5, lb:"Đánh giá accuracy theo người",     status:"todo" }
     ]},
 
@@ -170,13 +170,13 @@ const STATUS = {
       { id:"P3-6",  ph:4, lb:"Layout Android (nếu kịp)",         status:"todo" }
     ]},
 
-    { id:"P4", name:"Hùng", role:"Chế độ Học", tasks:[
-      { id:"P4-1",  ph:1, lb:"BE vocabulary + seed 12 ký hiệu",  status:"todo" },
-      { id:"P4-2",  ph:2, lb:"FE danh sách từ vựng",             status:"todo", needs:["shell"] },
-      { id:"P4-3",  ph:2, lb:"FE luyện tập (chấm điểm, mock)",   status:"todo", needs:["shell","onnxDummy"] },
-      { id:"P4-4",  ph:3, lb:"BE learning (attempts, progress)", status:"todo" },
-      { id:"P4-5",  ph:3, lb:"Leitner + màn tiến độ",            status:"todo" },
-      { id:"P4-6",  ph:5, lb:"Mock -> model thật",               status:"todo", needs:["m3"] }
+    { id:"P4", name:"Tài", role:"Chế độ Học", tasks:[
+      { id:"P4-1",  ph:1, lb:"BE vocabulary + seed 12 ký hiệu",  status:"done" },
+      { id:"P4-2",  ph:2, lb:"FE danh sách từ vựng",             status:"done", needs:["shell"] },
+      { id:"P4-3",  ph:2, lb:"FE luyện tập (chấm điểm, mock)",   status:"done", needs:["shell","onnxDummy"] },
+      { id:"P4-4",  ph:3, lb:"BE learning (attempts, progress)", status:"done" },
+      { id:"P4-5",  ph:3, lb:"Leitner + màn tiến độ",            status:"done" },
+      { id:"P4-6",  ph:5, lb:"Mock -> model thật",               status:"doing", needs:["m3"] }
     ]},
 
     { id:"P5", name:"Đức", role:"Admin + registry/stats", tasks:[

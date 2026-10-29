@@ -1,36 +1,36 @@
 // Types for landmark data shared between frontend and workers
-// Interface đặt sẵn — khi P1-4 giao module useLandmarks sẽ dùng thật
-// EARS[FR-A02] — ring buffer thu thập landmark thô từ MediaPipe
-
-/** Một bàn tay với 21 landmarks, mỗi landmark là [x, y, z] */
-export type Hand = [number, number, number][] // length = 21
-
-/** Điểm pose: [x, y, z, visibility] cho các keypoint vai, khuỷu, cổ tay */
-export type PosePoint = [number, number, number, number]
+// EARS[FR-A02] — Worker ↔ Main thread message protocol
+//
+// Hợp đồng ONNX THẬT là 3 tensor (FR-008-P07, nguồn sự thật:
+// ai_pipeline/models/vsl_classifier_v2.py + ai_pipeline/export/export_onnx.py):
+//   landmarks  float32 [1, 60, 75, 4]
+//   mask       float32 [1, 60, 3]
+//   timestamps float32 [1, 60]
+//   logits (output) float32 [1, 51]
+//
+// `FrameSample` từ `@shared/landmarks` đã khớp sẵn: points là Float32Array
+// dài 300 = 75 điểm x 4 giá trị, mask 3 kênh, timestampSec tính bằng giây.
+// Vì vậy dùng thẳng FrameSample — không tự chế kiểu frame riêng cho frontend.
+export type { FrameSample, FrameMask } from '@shared/landmarks'
+import type { FrameSample } from '@shared/landmarks'
 
 /**
- * Một frame landmark thô từ MediaPipe.
- * Shape tương ứng với tensor ONNX input [1, 60, 55, 3]:
- *   - 60 frames (ring buffer)
- *   - 55 = 21 (left hand) + 21 (right hand) + 13 (pose upper body)
- *   - 3 = x, y, z
+ * Số khung model nhận vào một lần suy luận. Khai ở ĐÂY và chỉ ở đây; mọi nơi
+ * cần con số này phải import, không viết lại 60.
+ *
+ * Trước spec 008, hằng số này bị chép rời ở ba chỗ với hai giá trị khác nhau
+ * (32 trong worker và sliding window, 60 trong bình luận) — đó chính là cách
+ * frontend trôi khỏi hợp đồng ONNX mà không ai phát hiện.
  */
-export interface LandmarkFrame {
-  timestamp: number      // performance.now()
-  leftHand: Hand | null   // null nếu không thấy tay trái
-  rightHand: Hand | null  // null nếu không thấy tay phải
-  /** 13 pose keypoints thân trên: shoulders, elbows, wrists, hips (x4), nose */
-  pose: PosePoint[]       // length = 13, null-filled nếu không thấy người
-  handSeen: boolean       // true nếu có ít nhất 1 tay
-}
+export const NUM_FRAMES_IN = 60
 
 /** Message protocol Worker ↔ Main thread */
 export type WorkerInMessage =
   | { type: 'INIT'; modelUrl: string }
-  | { type: 'INFER'; frames: LandmarkFrame[] }  // 32 frames đã được sliding window cắt ra
+  | { type: 'INFER'; frames: FrameSample[] }  // đúng 60 khung đã được sliding window cắt ra
   | { type: 'RESET' }
 
 export type WorkerOutMessage =
   | { type: 'READY'; labelHash: string }
-  | { type: 'RESULT'; logits: Float32Array; topLabel: string; confidence: number }
+  | { type: 'RESULT'; probs: Float32Array; topLabel: string; confidence: number }
   | { type: 'ERROR'; message: string }

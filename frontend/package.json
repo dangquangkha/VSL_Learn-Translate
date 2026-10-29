@@ -11,6 +11,7 @@
     "lint": "eslint src tests vitest.config.ts --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "1.0.1",
     "axios": "^1.7.5",
     "onnxruntime-web": "^1.19.2",
     "react": "^18.3.1",
